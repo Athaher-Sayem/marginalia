@@ -754,6 +754,35 @@ h1 em {
   color: var(--accent);
 }
 
+.source-index-static {
+  cursor: default;
+}
+
+.source-index-static:hover {
+  color: var(--muted);
+}
+
+.source-provider {
+  color: var(--accent);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.source-external {
+  cursor: default;
+}
+
+.source-external:hover {
+  background: rgba(255, 253, 249, 0.48);
+  border-color: var(--line);
+}
+
+.source-list-external {
+  margin-top: 14px;
+}
+
 .source-selected {
   color: var(--accent);
   font-size: 9px;

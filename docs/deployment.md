@@ -66,8 +66,13 @@ npm run dev
   cards on the right
 - Click a `[1]` citation → the matching source card selects and the panel scrolls
 - Click **View in PDF** → the real PDF opens at the cited page
-- “What is reinforcement learning?” → Outside the PDFs · Wikipedia
-- “Who won the world cup?” → not covered decline
+- “What is Wikipedia?” or “What wikipidia ?” → outside answer with a Wikipedia
+  title, excerpt and link in the Sources panel
+- “What is the capital of France?” / “Who won the world cup in 2022?” → outside
+  answers with their Wikipedia source cards
+- “What is the stock price of Apple today?” → states there is no live access;
+  no invented price
+- A question about the two PDFs → structured answer with inline citations
 
 The two source PDFs are committed in `public/pdfs/` and are served by the app.
 If you replace the source PDFs, re-run `extract → chunks → seed` and copy the new
@@ -82,7 +87,8 @@ npm run ui-check
 ```
 
 It checks the two-column layout, citation↔source selection, sticky panel, real
-PDF href, mobile collapse, loading state and error/retry (22 checks).
+PDF href, external Wikipedia card, mobile collapse, loading state and
+error/retry (27 checks).
 
 ## 5. GitHub
 
@@ -158,7 +164,7 @@ pings the health endpoint every three days.
 | 502 “could not be verified” | Model quotes failed validation twice | Retry; if persistent, lower `SCOPE_THRESHOLD` or check the prompt |
 | Every answer takes 10–20 s | Reasoning is enabled | Set `REASONING_EFFORT=none` |
 | A PDF topic goes to Wikipedia | Scope score below threshold | Lower `SCOPE_THRESHOLD` slightly, e.g. 0.42 |
-| Outside question answered from Wikipedia | Scope model did not decline | Check the outside prompt; offtopic rules are explicit |
+| A safe outside question is declined | The model still marks it `offtopic` | Check `OUTSIDE_SYSTEM`; only unsafe, illegal, private or unanswerable requests should decline |
 | Embedding 429 | Inference service overloaded | The client retries; the pipeline also has a full-corpus fallback |
 | First request after a week slow | Supabase paused | Open the dashboard; keepalive prevents it |
 | 429 daily quota | `RATE_GLOBAL_LIMIT` hit | Wait for the window or raise the limit |

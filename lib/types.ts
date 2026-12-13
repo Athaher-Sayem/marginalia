@@ -6,6 +6,13 @@ export type Citation = {
   quote: string;
 };
 
+export type OutsideSource = {
+  title: string;
+  excerpt: string;
+  url: string;
+  provider: "wikipedia";
+};
+
 export type SectionMatch = {
   id: number;
   documentSlug: string;
@@ -49,5 +56,6 @@ export type AskResponse = {
   answer: StructuredAnswer;
   citations: Citation[];
   sourceUrl?: string;
+  outsideSource?: OutsideSource;
   meta: AskMeta;
 };

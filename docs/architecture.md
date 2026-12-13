@@ -45,7 +45,7 @@ threshold is **0.44**, calibrated on 40 questions:
 | reinforcement learning (outside) | 0.496 |
 | bias-variance (outside) | 0.481 |
 | quantum computing (outside) | 0.313 |
-| capital of France (off-topic) | 0.133 |
+| capital of France (general knowledge) | 0.133 |
 
 The gate is deliberately recall-oriented: a PDF term at 0.46 should not be sent
 to Wikipedia. When an outside question scores above 0.44 (for example deep
@@ -92,6 +92,8 @@ The page is a two-column research workspace:
   not colour alone.
 - Below 1000px the layout becomes one column: answer first, then a collapsible
   **Sources** section. A citation click opens it and scrolls to the passage.
+- Outside answers use the same panel: a Wikipedia card with title, excerpt and
+  link, or an honest “No external source found” state.
 - The initial state shows the two indexed documents in the source panel, not a
   fabricated answer. Loading, error/retry, no-source and long-answer states have
   dedicated layouts.
@@ -139,16 +141,21 @@ All tables have RLS enabled with no policies. Public API roles have no grants.
 
 ## Answering outside the PDFs
 
-1. The embedding score is below 0.44, or the model returned `scope: "outside"`.
-2. Wikipedia is searched; a result is accepted only if the article **title**
-   shares a meaningful term with the question.
-3. The model answers from that reference, or from general knowledge if none was
-   found. `scope: "offtopic"` for anything not directly about ML, AI or
-   statistics — physics, quantum computing, sports, cooking, finance, current
-   events and creative writing are declined.
-4. The UI labels the answer `Outside the PDFs · Wikipedia` or
-   `Outside the PDFs · general knowledge`, and `Not covered by the PDFs` for a
-   decline. Sources are never invented for outside answers.
+1. The embedding score is below 0.44, or the model returns `scope: "outside"`.
+2. The question is cleaned: question filler is removed, common typos such as
+   `wikipidia` are normalised, and Wikipedia's opensearch suggestion is used as a
+   fallback. A result is accepted when its title or extract shares the required
+   meaningful terms.
+3. Every safe question is answered from the reference, or from general knowledge
+   when no article matches. `scope: "offtopic"` is reserved for unsafe, illegal,
+   private-data or genuinely unanswerable requests.
+4. Wikipedia answers return `outsideSource: { title, excerpt, url }`. The Sources
+   panel renders a first-class external card with the title, excerpt and
+   **Read on Wikipedia** link. General-knowledge answers show “No external source
+   found”. A safety decline shows “No sources”. No page numbers or scores are
+   fabricated.
+5. Live/current data is never invented; the answer states that there is no live
+   access.
 
 ## Failure behaviour
 
@@ -158,7 +165,7 @@ All tables have RLS enabled with no policies. Public API roles have no grants.
 | Model returns truncated/empty JSON | 502 with a friendly message |
 | Invalid schema or quotes | One repair retry, then 502 |
 | Missing inline citation markers | One repair retry, then 502 |
-| Wikipedia unreachable | General knowledge, label changes |
+| Wikipedia unreachable or no match | General knowledge; panel says no external source |
 | Database unreachable | `/api/health` returns 503 |
 | Rate limit exceeded | 429 with `Retry-After` |
 

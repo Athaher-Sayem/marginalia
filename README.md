@@ -21,8 +21,10 @@ source passages. Nothing is served from a thin pre-written answer cache.
   **Sources** panel on the right
 - Adds clickable inline `[1]` citations, source selection, and **View in PDF**
   links that open the original document at the cited page
-- Answers anything outside the PDFs from Wikipedia or general knowledge, clearly
-  labelled, and declines non-ML questions
+- Answers any safe question outside the PDFs from Wikipedia or general knowledge,
+  clearly labelled; only unsafe or unanswerable requests are declined
+- Shows the outside source in the same Sources panel: Wikipedia title, excerpt,
+  and a real article link
 - Uses no answer cache, so answers cannot go stale or thin
 
 ## Why there is no cache
@@ -30,7 +32,7 @@ source passages. Nothing is served from a thin pre-written answer cache.
 The first version of this project was cache-first: 200 pre-written answers, 93%
 token savings, but visibly short two-sentence responses. You chose quality over
 token cost, so the cache was removed. A generated answer now costs roughly
-**$0.0006** and takes **5–8 seconds**. The full comparison is in
+**$0.0007** and takes **5-8 seconds**. The full comparison is in
 [`docs/cost-analysis.md`](docs/cost-analysis.md).
 
 ## Stack
@@ -42,7 +44,7 @@ token cost, so the cache was removed. A generated answer now costs roughly
   - `deepseek-v4.1-flash` — structured answers (zero data retention)
 - **Wikipedia** REST API for free outside references
 - **Browser PDF viewer** for the original pages, linked at `#page=N`
-- **Playwright** for the 22-check UI interaction suite
+- **Playwright** for the 27-check UI interaction suite
 - No vector index: 16 sections make an exact cosine scan faster than an index,
   and pgvector HNSW caps at 2,000 dimensions anyway
 
@@ -53,7 +55,7 @@ question
   → validate + rate limits (20/hour per visitor, 300/day global)
   → embed question (4096d)
   → cosine against 16 section vectors
-       max < 0.44 → outside path (Wikipedia + general knowledge)
+       max < 0.44 → outside path (Wikipedia + general knowledge + source card)
        max ≥ 0.44 → full-corpus structured answer
   → DeepSeek strict JSON schema
   → validate schema, verify quotes, retry once if invalid
@@ -116,8 +118,8 @@ refuses to finish unless it receives 16 vectors at 4096 dimensions.
 | `npm run chunks` | Split into heading-based sections |
 | `npm run seed` | Embed and load 16 sections |
 | `npm run eval` | 40-question structured evaluation → `eval/report.md` |
-| `npm run ui-check` | 22 Playwright checks: citations, sources, sticky, mobile, retry |
-| `npm test` | 19 unit tests for schema, quotes, embeddings, prompts |
+| `npm run ui-check` | 27 Playwright checks: citations, sources, sticky, mobile, retry, external source |
+| `npm test` | 23 unit tests for schema, quotes, embeddings, prompts, search cleanup |
 | `npm run build` | Production build |
 | `npm run screenshots` | Capture desktop and 390px screenshots |
 
@@ -151,7 +153,7 @@ docs/                      architecture, cost, deployment, report notes
 ## Evaluation
 
 40 questions: 12 simple, 8 detailed/example, 8 comparisons, 6 outside-ML,
-6 off-topic.
+6 general knowledge.
 
 | Metric | Result |
 |---|---:|
@@ -159,11 +161,11 @@ docs/                      architecture, cost, deployment, report notes
 | Structured schema valid | **40/40** |
 | All requested parts present | **40/40** |
 | Notes present when required | **40/40** |
-| UI interaction checks | **22/22** |
-| p50 latency | 6.70 s |
-| p95 latency | 11.43 s |
-| Tokens (40 questions) | 103,867 in + 15,749 out + 329 embedding |
-| Estimated list cost | **$0.0250** (~$0.0006 each) |
+| UI interaction checks | **27/27** |
+| p50 latency | 6.81 s |
+| p95 latency | 11.77 s |
+| Tokens (40 questions) | 108,826 in + 16,706 out + 324 embedding |
+| Estimated list cost | **$0.0264** (~$0.0007 each) |
 
 Full table: [`eval/report.md`](eval/report.md).
 
@@ -179,17 +181,20 @@ instructions (~3,000 input tokens) and receives ~350 output tokens:
 
 | Volume | Estimated cost |
 |---|---:|
-| 1 question | ~$0.0006 |
-| 1,000 questions | ~$0.60 |
-| 10,000 questions | ~$6.00 |
-| 300/day cap | ~$0.18/day |
+| 1 question | ~$0.0007 |
+| 1,000 questions | ~$0.70 |
+| 10,000 questions | ~$7.00 |
+| 300/day cap | ~$0.20/day |
 
-The Go monthly allowance covers roughly 160,000 questions at this size. Embedding
+The Go monthly allowance covers roughly 150,000 questions at this size. Embedding
 calls are effectively free (~$0.0000001 each).
 
 ## Known limits
 
 - An answer takes 5–8 seconds. There is no cache and no streaming yet.
+- External answers use Wikipedia or general knowledge. There is no live web
+  search, so prices, live scores and today’s news are stated as unavailable
+  rather than invented.
 - Source PDFs open in the browser’s built-in viewer at the cited page; there is
   no embedded PDF viewer component.
 - Your workspace exposes only DeepSeek V4.1 Flash as a general chat model. A

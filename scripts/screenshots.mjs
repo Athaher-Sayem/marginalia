@@ -55,6 +55,19 @@ for (const mode of modes) {
     fullPage: true,
   });
 
+  if (!mode.isMobile) {
+    await page.locator("#question").fill("What is Wikipedia?");
+    await page.locator(".ask-submit").click();
+    await page
+      .locator(".answer .provenance", { hasText: "Wikipedia" })
+      .waitFor({ state: "visible", timeout: 90_000 });
+    await page.waitForTimeout(500);
+    await page.screenshot({
+      path: "docs/screenshots/home-desktop-outside.png",
+      fullPage: true,
+    });
+  }
+
   if (mode.isMobile) {
     await page.locator(".source-mobile > summary").click();
     await page.waitForTimeout(400);

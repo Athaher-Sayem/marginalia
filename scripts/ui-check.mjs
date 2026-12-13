@@ -94,6 +94,42 @@ await errorPage.locator(".retry-button").click();
 await errorPage.locator(".answer .provenance").waitFor({ state: "visible", timeout: 90_000 });
 check("retry succeeds after a failed request", true);
 
+await errorPage.locator("#question").fill("What is Wikipedia?");
+await errorPage.locator(".ask-submit").click();
+await errorPage
+  .locator(".answer .provenance", { hasText: "Wikipedia" })
+  .waitFor({ state: "visible", timeout: 90_000 });
+
+check(
+  "external answer is labelled outside",
+  (await errorPage.locator(".answer .provenance").innerText()).includes("Outside the PDFs"),
+);
+check(
+  "external source card renders",
+  await errorPage.locator(".source-aside .source-external").isVisible(),
+);
+check(
+  "external source title is Wikipedia",
+  (await errorPage.locator(".source-aside .source-external .source-heading").innerText())
+    .toLowerCase()
+    .includes("wikipedia"),
+);
+check(
+  "external source count is shown",
+  (await errorPage.locator(".source-aside .source-count").innerText())
+    .toLowerCase()
+    .includes("external source"),
+);
+
+const wikiHref = await errorPage
+  .locator(".source-aside .source-external .source-open")
+  .getAttribute("href");
+check(
+  "external source links to Wikipedia",
+  Boolean(wikiHref?.startsWith("https://en.wikipedia.org/")),
+  wikiHref ?? "missing",
+);
+
 await browser.close();
 
 const passed = results.filter((result) => result.ok).length;

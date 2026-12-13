@@ -5,6 +5,7 @@ import { normalizeQuestion } from "../lib/normalize";
 import { ANSWER_JSON_SCHEMA, buildOutsideUser, buildPdfUser } from "../lib/prompts";
 import { EMBEDDING_DIMENSIONS, vectorLiteral } from "../lib/scope";
 import type { SectionMatch } from "../lib/types";
+import { cleanSearchQuery } from "../lib/wiki";
 
 function section(overrides: Partial<SectionMatch> = {}): SectionMatch {
   return {
@@ -273,6 +274,26 @@ describe("prompts", () => {
       "note",
       "sources",
     ]);
+  });
+});
+
+describe("cleanSearchQuery", () => {
+  it("strips question filler and punctuation", () => {
+    expect(cleanSearchQuery("What is the capital of France?")).toBe("capital of france");
+  });
+
+  it("corrects the wikipedia typo", () => {
+    expect(cleanSearchQuery("What wikipidia ?")).toBe("wikipedia");
+  });
+
+  it("keeps the subject of who questions", () => {
+    expect(cleanSearchQuery("Who won the world cup in 2022?")).toBe(
+      "won the world cup in 2022",
+    );
+  });
+
+  it("strips request phrases", () => {
+    expect(cleanSearchQuery("Tell me about black holes")).toBe("black holes");
   });
 });
 

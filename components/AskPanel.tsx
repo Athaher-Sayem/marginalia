@@ -255,7 +255,7 @@ export function AskPanel({ examples }: Props) {
           <summary>
             <span>Sources</span>
             <span className="source-summary-count">
-              {result && result.citations.length > 0 ? result.citations.length : ""}
+              {result ? result.citations.length + (result.outsideSource ? 1 : 0) : ""}
             </span>
           </summary>
           <SourcePanel

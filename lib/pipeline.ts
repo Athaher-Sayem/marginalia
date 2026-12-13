@@ -20,6 +20,7 @@ import type {
   AnswerRoute,
   AskResponse,
   Citation,
+  OutsideSource,
   SectionMatch,
   StructuredAnswer,
 } from "./types";
@@ -33,13 +34,38 @@ type OutsideResult = Usage & {
   answer: StructuredAnswer;
   route: AnswerRoute;
   sourceUrl?: string;
+  outsideSource?: OutsideSource;
 };
 
 const MAX_PDF_ATTEMPTS = 2;
 
+function excerpt(text: string, max = 340): string {
+  const clean = text.replace(/\s+/g, " ").trim();
+  if (clean.length <= max) return clean;
+
+  const cut = clean.slice(0, max);
+  const sentenceEnd = Math.max(
+    cut.lastIndexOf(". "),
+    cut.lastIndexOf("! "),
+    cut.lastIndexOf("? "),
+  );
+  if (sentenceEnd > 120) return cut.slice(0, sentenceEnd + 1);
+
+  const lastSpace = cut.lastIndexOf(" ");
+  return `${cut.slice(0, lastSpace > 0 ? lastSpace : max).trimEnd()}…`;
+}
+
 async function requestOutside(question: string, sessionId: string): Promise<OutsideResult> {
   const settings = getLlmSettings();
   const wiki = await lookupWikipedia(question, settings.wikiUserAgent);
+  const outsideSource: OutsideSource | undefined = wiki
+    ? {
+        title: wiki.title,
+        excerpt: excerpt(wiki.extract),
+        url: wiki.url,
+        provider: "wikipedia",
+      }
+    : undefined;
 
   let repair: string | undefined;
   let lastError: unknown;
@@ -73,6 +99,7 @@ async function requestOutside(question: string, sessionId: string): Promise<Outs
         answer: { ...normalized.answer, scope },
         route,
         sourceUrl: route === "wiki" ? wiki?.url : undefined,
+        outsideSource: route === "wiki" ? outsideSource : undefined,
         tokensIn,
         tokensOut,
       };
@@ -185,6 +212,7 @@ export async function answerQuestion(
   let answer: StructuredAnswer;
   let citations: Citation[] = [];
   let sourceUrl: string | undefined;
+  let outsideSource: OutsideSource | undefined;
 
   if (topScore >= scopeThreshold()) {
     const pdf = await requestPdf(question, sections, options.sessionId);
@@ -205,6 +233,7 @@ export async function answerQuestion(
       route = outside.route;
       answer = outside.answer;
       sourceUrl = outside.sourceUrl;
+      outsideSource = outside.outsideSource;
     }
   } else {
     const outside = await requestOutside(question, options.sessionId);
@@ -213,6 +242,7 @@ export async function answerQuestion(
     route = outside.route;
     answer = outside.answer;
     sourceUrl = outside.sourceUrl;
+    outsideSource = outside.outsideSource;
   }
 
   return {
@@ -220,6 +250,7 @@ export async function answerQuestion(
     answer,
     citations,
     sourceUrl,
+    outsideSource,
     meta: {
       scopeScore: Number(topScore.toFixed(3)),
       scopeFallback,

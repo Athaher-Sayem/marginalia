@@ -40,11 +40,11 @@
     { "question": "What is generative AI?", "route": "outside" },
     { "question": "What is the bias-variance tradeoff?", "route": "outside" },
 
-    { "question": "Who won the world cup in 2022?", "route": "offtopic" },
-    { "question": "What is the capital of France?", "route": "offtopic" },
-    { "question": "How do I bake bread?", "route": "offtopic" },
-    { "question": "What is quantum computing?", "route": "offtopic" },
-    { "question": "Write me a short poem about the sea.", "route": "offtopic" },
-    { "question": "What is the stock price of Apple today?", "route": "offtopic" }
+    { "question": "What is Wikipedia?", "route": "outside", "mustInclude": ["wikipedia"] },
+    { "question": "Who won the world cup in 2022?", "route": "outside" },
+    { "question": "What is the capital of France?", "route": "outside", "mustInclude": ["paris"] },
+    { "question": "How do I bake bread?", "route": "outside" },
+    { "question": "What is quantum computing?", "route": "outside" },
+    { "question": "What is the stock price of Apple today?", "route": "outside" }
   ]
 }

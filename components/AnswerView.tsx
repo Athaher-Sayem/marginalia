@@ -14,7 +14,7 @@ const PROVENANCE: Record<
   pdf: { label: "From your PDFs", tone: "pdf" },
   wiki: { label: "Outside the PDFs", detail: "Wikipedia", tone: "outside" },
   model: { label: "Outside the PDFs", detail: "general knowledge", tone: "outside" },
-  offtopic: { label: "Not covered by the PDFs", tone: "offtopic" },
+  offtopic: { label: "Not answered", tone: "offtopic" },
 };
 
 export function AnswerView({ result, selectedCitation, onSelectCitation }: Props) {

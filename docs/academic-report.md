@@ -45,9 +45,9 @@ quality, with cost still bounded.
 | Database | Supabase Postgres Free, pgvector 0.8.2 |
 | Embeddings | `qwen3-embedding-8b`, 4096 dimensions, exact cosine scan |
 | Answer model | `deepseek-v4.1-flash`, zero data retention, reasoning off |
-| Outside source | Wikipedia REST API, no key |
-| Tests | Vitest, 19 unit tests + 22 Playwright UI checks |
-| Evaluation | 40 questions: 12 simple, 8 detailed, 8 comparisons, 6 outside-ML, 6 off-topic |
+| Outside source | Wikipedia REST API, cleaned query, external source card, no key |
+| Tests | Vitest, 23 unit tests + 27 Playwright UI checks |
+| Evaluation | 40 questions: 12 simple, 8 detailed, 8 comparisons, 6 outside-ML, 6 general knowledge |
 | Interface | Two-column answer/source workspace with inline citations and PDF links |
 
 Notable engineering decisions:
@@ -72,13 +72,13 @@ Notable engineering decisions:
 | Structured schema valid | **40/40 (100%)** |
 | All requested parts present | **40/40 (100%)** |
 | Missing-content notes present | **40/40 (100%)** |
-| UI interaction checks | **22/22 (100%)** |
-| p50 latency | 6.70 s |
-| p95 latency | 11.43 s |
-| Prompt tokens | 103,867 |
-| Completion tokens | 15,749 |
-| Embedding tokens | 329 |
-| Estimated list cost | **$0.0250 for 40 questions** (~$0.0006 each) |
+| UI interaction checks | **27/27 (100%)** |
+| p50 latency | 6.81 s |
+| p95 latency | 11.77 s |
+| Prompt tokens | 108,826 |
+| Completion tokens | 16,706 |
+| Embedding tokens | 324 |
+| Estimated list cost | **$0.0264 for 40 questions** (~$0.0007 each) |
 
 Specific failure cases from the first version now behave correctly:
 
@@ -88,6 +88,8 @@ Specific failure cases from the first version now behave correctly:
 | “Advantages and disadvantages” | only disadvantages | two point blocks, both sides |
 | “Decision tree with an example” | thin definition | structure blocks + explicit note that the notes have no worked example |
 | “K-means vs DBSCAN” | one-sided | comparison table with both |
+| “What is Wikipedia?” | off-topic decline, no source | outside answer + Wikipedia title, excerpt and link |
+| “What is the capital of France?” | off-topic decline | outside answer + real Wikipedia source card |
 
 ## Discussion
 
@@ -98,6 +100,11 @@ Specific failure cases from the first version now behave correctly:
   reinforcement learning) score near 0.5 and receive a first PDF attempt; the
   model then returns `scope: outside`. This costs one extra call but prevents
   in-scope questions such as KNN (0.457) from being sent to Wikipedia.
+- **Outside questions are answered, not refused.** The Wikipedia query is cleaned
+  (question filler, typos such as `wikipidia → wikipedia`, opensearch fallback)
+  and the source is returned as a first-class card. General-knowledge answers
+  honestly show that no external source matched, and live data is stated as
+  unavailable rather than invented.
 - **Latency is the remaining trade-off.** Removing the cache makes every answer
   5–8 seconds. Streaming the structured response is the natural next step.
 - **The cache-first ablation is useful evidence.** 93% token savings looked
@@ -107,7 +114,7 @@ Specific failure cases from the first version now behave correctly:
   and the original passages visible together. Inline markers, source selection
   and page-anchored PDF links turn “cited” from a label into an action. The UI
   suite verifies the selection loop, sticky panel, mobile collapse and retry
-  state (22/22).
+  state (27/27).
 
 ## Threats to validity
 

@@ -1,4 +1,4 @@
-import type { AskResponse, Citation } from "@/lib/types";
+import type { AskResponse, Citation, OutsideSource } from "@/lib/types";
 
 type SourceStatus = "idle" | "loading" | "ready" | "error";
 
@@ -42,6 +42,27 @@ function DocIcon({ size = 14 }: { size?: number }) {
         strokeLinejoin="round"
       />
       <path d="M9 1.75V5h3.5" stroke="currentColor" strokeWidth="1.1" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function GlobeIcon({ size = 14 }: { size?: number }) {
+  return (
+    <svg
+      className="doc-icon"
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      fill="none"
+      aria-hidden="true"
+    >
+      <circle cx="8" cy="8" r="5.75" stroke="currentColor" strokeWidth="1.1" />
+      <path
+        d="M2.25 8h11.5M8 2.25c2.3 2.2 2.3 9.3 0 11.5M8 2.25c-2.3 2.2-2.3 9.3 0 11.5"
+        stroke="currentColor"
+        strokeWidth="1"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }
@@ -134,6 +155,32 @@ function SourceCard({
   );
 }
 
+function ExternalSourceCard({ source }: { source: OutsideSource }) {
+  return (
+    <article className="source-card source-external">
+      <div className="source-card-top">
+        <span className="source-index source-index-static">External source</span>
+        <span className="source-provider">Wikipedia</span>
+      </div>
+
+      <h3 className="source-heading">{source.title}</h3>
+
+      <p className="source-meta">
+        <GlobeIcon />
+        <span>Wikipedia</span>
+        <span aria-hidden="true">·</span>
+        <span>outside the PDFs</span>
+      </p>
+
+      <blockquote className="source-quote">{source.excerpt}</blockquote>
+
+      <a className="source-open" href={source.url} target="_blank" rel="noreferrer">
+        Read on Wikipedia
+      </a>
+    </article>
+  );
+}
+
 export function SourcePanel({
   status,
   result,
@@ -143,13 +190,23 @@ export function SourcePanel({
 }: Props) {
   const citations = result?.citations ?? [];
   const count = citations.length;
+  const external = result?.outsideSource;
 
   let countLabel = `${DOCUMENTS.length} PDFs available`;
   if (status === "loading") countLabel = "Retrieving passages…";
   else if (status === "error") countLabel = "Unavailable";
   else if (status === "ready") {
-    countLabel =
-      count > 0 ? `${count} passage${count === 1 ? "" : "s"} found` : "No PDF passages";
+    if (count > 0) {
+      countLabel = `${count} passage${count === 1 ? "" : "s"} found`;
+    } else if (external) {
+      countLabel = "1 external source";
+    } else if (result?.route === "model") {
+      countLabel = "No external source";
+    } else if (result?.route === "offtopic") {
+      countLabel = "No sources";
+    } else {
+      countLabel = "No PDF passages";
+    }
   }
 
   return (
@@ -210,7 +267,13 @@ export function SourcePanel({
         </div>
       )}
 
-      {status === "ready" && count === 0 && result?.route === "wiki" && (
+      {status === "ready" && count === 0 && external && (
+        <div className="source-list source-list-external">
+          <ExternalSourceCard source={external} />
+        </div>
+      )}
+
+      {status === "ready" && count === 0 && !external && result?.route === "wiki" && (
         <div className="source-empty">
           <strong>Outside the PDFs</strong>
           <p>This answer comes from a Wikipedia reference, not from your notes.</p>
@@ -224,8 +287,8 @@ export function SourcePanel({
 
       {status === "ready" && count === 0 && result?.route === "model" && (
         <div className="source-empty">
-          <strong>No supporting passages</strong>
-          <p>No supporting passages were retrieved for this question.</p>
+          <strong>No external source found</strong>
+          <p>No matching Wikipedia article was found for this question.</p>
           <p>This answer comes from general knowledge, not from your PDFs.</p>
         </div>
       )}
@@ -233,7 +296,7 @@ export function SourcePanel({
       {status === "ready" && count === 0 && result?.route === "offtopic" && (
         <div className="source-empty">
           <strong>No sources</strong>
-          <p>This question sits outside the two PDFs, so no passages were retrieved.</p>
+          <p>This question could not be answered, so no passages were retrieved.</p>
         </div>
       )}
     </section>

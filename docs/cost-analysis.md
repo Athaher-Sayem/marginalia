@@ -34,13 +34,13 @@ The Go allowance covers the subscription; this is the equivalent list cost.
 
 | Metric | Result |
 |---|---:|
-| Prompt tokens | 103,867 |
-| Completion tokens | 15,749 |
-| Embedding tokens | 329 |
-| Estimated list cost | **$0.0250** |
-| Average per question | **$0.0006** |
-| p50 latency | 6.70 s |
-| p95 latency | 11.43 s |
+| Prompt tokens | 108,826 |
+| Completion tokens | 16,706 |
+| Embedding tokens | 324 |
+| Estimated list cost | **$0.0264** |
+| Average per question | **$0.0007** |
+| p50 latency | 6.81 s |
+| p95 latency | 11.77 s |
 
 Two outside questions required a second model call (the PDF attempt returned
 `scope: outside`), which is why the input average is slightly above the model.
@@ -49,21 +49,21 @@ Two outside questions required a second model call (the PDF attempt returned
 
 | Volume | Estimated cost |
 |---|---:|
-| 1 question | ~$0.0006 |
-| 100 questions | ~$0.06 |
-| 1,000 questions | ~$0.60 |
-| 10,000 questions | ~$6.00 |
-| 300/day for a month | ~$5.40 |
+| 1 question | ~$0.0007 |
+| 100 questions | ~$0.07 |
+| 1,000 questions | ~$0.70 |
+| 10,000 questions | ~$7.00 |
+| 300/day for a month | ~$6.30 |
 
 The global 300/day cap is abuse protection, not a budget constraint. At this
-size a full month at the cap costs less than $6 in list-price terms.
+size a full month at the cap costs less than $7 in list-price terms.
 
 ## Cache-first vs full-context
 
 | | Cache-first prototype | Full-context (current) |
 |---|---|---|
 | Answer source | 200 pre-written entries | Generated every time |
-| Common question | 0 tokens, instant | ~$0.0006, 5–8 s |
+| Common question | 0 tokens, instant | ~$0.0007, 5-8 s |
 | Deep / comparison question | often one-sided | full corpus, 2–3 blocks |
 | Token saving vs naive | ~93% | ~0% (full corpus) |
 | Answer depth | 2 sentences | summary + blocks + table/steps |
@@ -86,4 +86,4 @@ DBSCAN) without a second retrieval step.
 | Vercel Hobby | 100 GB-hours, 100k invocations | A few function calls per session |
 | Supabase Free | 500 MB database | 16 sections + vectors (~300 KB) + logs |
 | Wikipedia API | No key | One search + one summary per outside question |
-| OpenCode Go | Subscription allowance | ~$0.0006 per generated answer |
+| OpenCode Go | Subscription allowance | ~$0.0007 per generated answer |
