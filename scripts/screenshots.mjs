@@ -43,9 +43,9 @@ for (const mode of modes) {
     fullPage: true,
   });
 
-  await page.locator(".example .ask-this").first().click();
+  await page.locator(".suggestion .ask-this").first().click();
   await page.waitForSelector(".answer .provenance", { timeout: 90_000 });
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(600);
 
   const provenance = (await page.locator(".answer .provenance").first().innerText()).replace(/\n/g, " ");
   console.log(`${mode.name}: provenance "${provenance}"`);
@@ -54,6 +54,15 @@ for (const mode of modes) {
     path: `docs/screenshots/${mode.name}-answer.png`,
     fullPage: true,
   });
+
+  if (mode.isMobile) {
+    await page.locator(".source-mobile > summary").click();
+    await page.waitForTimeout(400);
+    await page.screenshot({
+      path: "docs/screenshots/home-mobile-sources.png",
+      fullPage: true,
+    });
+  }
 
   await page.close();
 }

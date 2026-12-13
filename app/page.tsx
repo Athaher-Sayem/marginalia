@@ -16,10 +16,31 @@ const EXAMPLES = [
   },
 ];
 
+function DocumentIcon() {
+  return (
+    <svg
+      className="doc-icon"
+      width="14"
+      height="14"
+      viewBox="0 0 16 16"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M4 1.75h5L12.5 5v9.25H4z"
+        stroke="currentColor"
+        strokeWidth="1.1"
+        strokeLinejoin="round"
+      />
+      <path d="M9 1.75V5h3.5" stroke="currentColor" strokeWidth="1.1" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 export default function Page() {
   return (
-    <main className="shell">
-      <header className="masthead">
+    <main className="app-shell">
+      <header className="topbar">
         <a className="wordmark" href="/" aria-label="Marginalia, home">
           Marginalia<span className="wordmark-dot">.</span>
         </a>
@@ -34,9 +55,13 @@ export default function Page() {
           <strong>Supervised Machine Learning</strong> and{" "}
           <strong>Unsupervised Machine Learning</strong>, with the passages they came from.
         </p>
-
-        <AskPanel examples={EXAMPLES} />
+        <p className="doc-count">
+          <DocumentIcon />
+          2 documents indexed
+        </p>
       </section>
+
+      <AskPanel examples={EXAMPLES} />
     </main>
   );
 }

@@ -72,6 +72,7 @@ Return JSON with exactly these fields:
   * For a two-part question, give each part its own block.
 - note: "" normally. If the student asks for something the articles do not contain (for example a worked example), say so here in one sentence. Do not invent it.
 - sources: 1 to 4 entries. Each has a section number from the numbered list and an EXACT quote copied from that section. Never paraphrase a quote and never shorten it with an ellipsis. A "pdf" answer must have at least one source.
+- citation markers: write [1], [2], ... inside the answer text at the end of the summary and at the end of each block item, step, paragraph or table cell that a source supports. The number is that source's position in your sources list. Every "pdf" answer needs at least one marker. Never put a marker in a heading or in the note.
 
 Rules:
 - Never add facts, examples or definitions that are not in the articles.
@@ -93,6 +94,7 @@ Return JSON with exactly these fields:
 - blocks: 1 to 3 blocks using the same block rules (points, steps, text, table). A comparison uses a table. A real sequence uses steps.
 - note: "".
 - sources: [] always. Never cite the articles.
+- citation markers: do not use [1] style markers anywhere. Outside answers have no citation numbers.
 
 Rules:
 - Plain prose inside the fields. No markdown.

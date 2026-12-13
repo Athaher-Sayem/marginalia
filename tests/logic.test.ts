@@ -159,6 +159,87 @@ describe("normalizeAnswer", () => {
       AnswerValidationError,
     );
   });
+
+  it("renumbers markers to the verified citation list", () => {
+    const first = section();
+    const second = section({
+      heading: "Decision Trees",
+      pageStart: 3,
+      content: "A decision tree has nodes and leaves.",
+    });
+
+    const result = normalizeAnswer(
+      rawAnswer({
+        summary: "First claim [1]. Second claim [3].",
+        sources: [
+          {
+            section: 1,
+            quote:
+              "Supervised learning is a type of machine learning where a model learns from labelled data",
+          },
+          { section: 2, quote: "A decision tree has nodes and leaves." },
+        ],
+      }),
+      [first, second],
+    );
+
+    expect(result.citations).toHaveLength(2);
+    expect(result.answer.summary).toContain("[1]");
+    expect(result.answer.summary).not.toContain("[3]");
+  });
+
+  it("maps duplicate sources to one citation number", () => {
+    const first = section();
+    const second = section({
+      heading: "Decision Trees",
+      pageStart: 3,
+      content: "A decision tree has nodes and leaves.",
+    });
+
+    const result = normalizeAnswer(
+      rawAnswer({
+        summary: "A [1] B [2] C [3].",
+        sources: [
+          {
+            section: 1,
+            quote:
+              "Supervised learning is a type of machine learning where a model learns from labelled data",
+          },
+          {
+            section: 1,
+            quote:
+              "Supervised learning is a type of machine learning where a model learns from labelled data",
+          },
+          { section: 2, quote: "A decision tree has nodes and leaves." },
+        ],
+      }),
+      [first, second],
+    );
+
+    expect(result.citations).toHaveLength(2);
+    expect(result.answer.summary).toBe("A [1] B [1] C [2].");
+  });
+
+  it("removes markers for sources that failed verification", () => {
+    const result = normalizeAnswer(
+      rawAnswer({
+        summary: "Supported [1]. Invented [2].",
+        sources: [
+          {
+            section: 1,
+            quote:
+              "Supervised learning is a type of machine learning where a model learns from labelled data",
+          },
+          { section: 1, quote: "This sentence does not exist in the notes." },
+        ],
+      }),
+      [section()],
+    );
+
+    expect(result.citations).toHaveLength(1);
+    expect(result.invalidSources).toBe(1);
+    expect(result.answer.summary).toBe("Supported [1]. Invented.");
+  });
 });
 
 describe("prompts", () => {

@@ -115,10 +115,28 @@ async function requestPdf(
     try {
       const normalized = normalizeAnswer(result.data, sections);
 
-      if (normalized.answer.scope === "pdf" && normalized.citations.length === 0) {
-        throw new AnswerValidationError(
-          "A pdf answer needs at least one exact quote from a numbered section.",
-        );
+      if (normalized.answer.scope === "pdf") {
+        const answerText = [
+          normalized.answer.summary,
+          JSON.stringify(normalized.answer.blocks),
+        ].join(" ");
+        const hasMarker = /\[\d+\]/.test(answerText);
+
+        if (normalized.citations.length === 0) {
+          throw new AnswerValidationError(
+            "A pdf answer needs at least one exact quote from a numbered section.",
+          );
+        }
+        if (normalized.invalidSources > 0) {
+          throw new AnswerValidationError(
+            "Every source quote must exist verbatim in the numbered sections.",
+          );
+        }
+        if (!hasMarker) {
+          throw new AnswerValidationError(
+            "A pdf answer needs at least one inline citation marker such as [1].",
+          );
+        }
       }
 
       return { normalized, tokensIn, tokensOut };

@@ -34,13 +34,13 @@ The Go allowance covers the subscription; this is the equivalent list cost.
 
 | Metric | Result |
 |---|---:|
-| Prompt tokens | 101,105 |
-| Completion tokens | 14,362 |
+| Prompt tokens | 103,867 |
+| Completion tokens | 15,749 |
 | Embedding tokens | 329 |
-| Estimated list cost | **$0.0238** |
+| Estimated list cost | **$0.0250** |
 | Average per question | **$0.0006** |
-| p50 latency | 6.45 s |
-| p95 latency | 11.67 s |
+| p50 latency | 6.70 s |
+| p95 latency | 11.43 s |
 
 Two outside questions required a second model call (the PDF attempt returned
 `scope: outside`), which is why the input average is slightly above the model.

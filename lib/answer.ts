@@ -29,7 +29,7 @@ const RawAnswerSchema = z.object({
         quote: z.string().min(1).max(1600),
       }),
     )
-    .max(6)
+    .max(4)
     .default([]),
 });
 
@@ -90,6 +90,48 @@ function toBlock(raw: z.infer<typeof RawBlockSchema>): AnswerBlock | null {
   return { kind: "table", heading, columns, rows };
 }
 
+const MARKER_PATTERN = /\[(\d+)\]/g;
+
+/** Rewrites [n] markers to the indexes of the verified, de-duplicated citations. */
+function renumberMarkers(text: string, map: Map<number, number>): string {
+  return text
+    .replace(MARKER_PATTERN, (_, digits: string) => {
+      const mapped = map.get(Number(digits));
+      return mapped ? `[${mapped}]` : "";
+    })
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/\s+([.,;:])/g, "$1")
+    .trim();
+}
+
+function renumberBlock(block: AnswerBlock, map: Map<number, number>): AnswerBlock {
+  const clean = (value: string) => renumberMarkers(value, map);
+  const heading = block.heading ? clean(block.heading) : "";
+
+  if (block.kind === "points" || block.kind === "steps") {
+    return {
+      kind: block.kind,
+      ...(heading ? { heading } : {}),
+      items: block.items.map(clean),
+    };
+  }
+
+  if (block.kind === "text") {
+    return {
+      kind: "text",
+      ...(heading ? { heading } : {}),
+      text: clean(block.text),
+    };
+  }
+
+  return {
+    kind: "table",
+    ...(heading ? { heading } : {}),
+    columns: block.columns.map(clean),
+    rows: block.rows.map((row) => row.map(clean)),
+  };
+}
+
 export type NormalizedAnswer = {
   answer: StructuredAnswer;
   citations: Citation[];
@@ -97,8 +139,8 @@ export type NormalizedAnswer = {
 };
 
 /**
- * Validates the model's JSON and verifies every quote against the section it
- * claims. Invalid quotes are dropped; the caller decides whether that is fatal.
+ * Validates the model's JSON and verifies every quote against the corpus.
+ * Citation markers are renumbered so they match the verified source list.
  */
 export function normalizeAnswer(
   raw: unknown,
@@ -132,8 +174,9 @@ export function normalizeAnswer(
   const note = collapseWhitespace(parsed.data.note) || undefined;
 
   const citations: Citation[] = [];
+  const indexMap = new Map<number, number>();
+  const seen = new Map<string, number>();
   let invalidSources = 0;
-  const seen = new Set<string>();
   const haystacks = sections.map((section) => normalizeForQuote(section.content));
 
   const contains = (index: number, needle: string): boolean =>
@@ -141,13 +184,14 @@ export function normalizeAnswer(
       ? (haystacks[index]?.includes(needle) ?? false)
       : false;
 
-  for (const source of parsed.data.sources) {
+  parsed.data.sources.forEach((source, sourceIndex) => {
+    const oldNumber = sourceIndex + 1;
     const quote = collapseWhitespace(source.quote);
     const needle = normalizeForQuote(quote);
 
     if (needle.length < 8) {
       invalidSources += 1;
-      continue;
+      return;
     }
 
     // Trust the model's section number only when the quote is actually there.
@@ -159,13 +203,18 @@ export function normalizeAnswer(
 
     if (matchedIndex < 0) {
       invalidSources += 1;
-      continue;
+      return;
     }
 
     const section = sections[matchedIndex]!;
     const key = `${section.documentSlug}:${section.pageStart}:${needle}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
+    const existing = seen.get(key);
+    if (existing) {
+      indexMap.set(oldNumber, existing);
+      return;
+    }
+
+    if (citations.length >= 4) return;
 
     citations.push({
       document: section.documentSlug,
@@ -175,14 +224,16 @@ export function normalizeAnswer(
       quote,
     });
 
-    if (citations.length === 4) break;
-  }
+    const newNumber = citations.length;
+    seen.set(key, newNumber);
+    indexMap.set(oldNumber, newNumber);
+  });
 
   const answer: StructuredAnswer = {
     scope: parsed.data.scope as AnswerScope,
-    summary,
-    blocks,
-    ...(note ? { note } : {}),
+    summary: renumberMarkers(summary, indexMap),
+    blocks: blocks.map((block) => renumberBlock(block, indexMap)),
+    ...(note ? { note: renumberMarkers(note, indexMap) } : {}),
   };
 
   return { answer, citations, invalidSources };

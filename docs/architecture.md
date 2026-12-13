@@ -76,6 +76,26 @@ DeepSeek supports structured output, so the request uses a **strict JSON schema*
 the schema mode, the client falls back to `json_object` and validation catches
 the difference.
 
+## Interface
+
+The page is a two-column research workspace:
+
+- **Left:** question input, then the generated answer. The summary is serif, the
+  body is structured into points, steps, text and comparison tables, and every
+  supported claim carries a small `[1]` style marker.
+- **Right:** a sticky **Sources** panel with one card per retrieved passage:
+  source number, section heading, document name, page range, verbatim quote, and
+  a **View in PDF** link to the real PDF at `#page=N`.
+- Clicking a citation selects the matching source card and scrolls the panel to
+  it. Clicking a source card highlights the matching citations. The selected
+  state uses a text label, a left accent rule and `aria-pressed`/`aria-current`,
+  not colour alone.
+- Below 1000px the layout becomes one column: answer first, then a collapsible
+  **Sources** section. A citation click opens it and scrolls to the passage.
+- The initial state shows the two indexed documents in the source panel, not a
+  fabricated answer. Loading, error/retry, no-source and long-answer states have
+  dedicated layouts.
+
 ## Quote verification
 
 The model is asked for exact quotes, but it is not trusted:
@@ -88,6 +108,12 @@ The model is asked for exact quotes, but it is not trusted:
    rejected, retried once with a repair note, then returns a 502.
 
 Every citation shown in the UI therefore exists verbatim in the PDF.
+
+The same pass owns inline markers. The model writes `[1]`, `[2]` … in the
+summary and blocks. The verifier maps the model’s source order to the verified,
+de-duplicated citation list and rewrites every marker. A PDF answer with no
+marker, or with a source that cannot be verified, is retried once and then
+rejected. The numbers in the answer can therefore only point to real cards.
 
 ## Embeddings and indexing
 
@@ -131,6 +157,7 @@ All tables have RLS enabled with no policies. Public API roles have no grants.
 | Embedding 429 or 5xx | 3 retries with backoff, then full-corpus fallback |
 | Model returns truncated/empty JSON | 502 with a friendly message |
 | Invalid schema or quotes | One repair retry, then 502 |
+| Missing inline citation markers | One repair retry, then 502 |
 | Wikipedia unreachable | General knowledge, label changes |
 | Database unreachable | `/api/health` returns 503 |
 | Rate limit exceeded | 429 with `Retry-After` |

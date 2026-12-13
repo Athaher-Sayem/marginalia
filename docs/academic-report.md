@@ -46,8 +46,9 @@ quality, with cost still bounded.
 | Embeddings | `qwen3-embedding-8b`, 4096 dimensions, exact cosine scan |
 | Answer model | `deepseek-v4.1-flash`, zero data retention, reasoning off |
 | Outside source | Wikipedia REST API, no key |
-| Tests | Vitest, 16 unit tests |
+| Tests | Vitest, 19 unit tests + 22 Playwright UI checks |
 | Evaluation | 40 questions: 12 simple, 8 detailed, 8 comparisons, 6 outside-ML, 6 off-topic |
+| Interface | Two-column answer/source workspace with inline citations and PDF links |
 
 Notable engineering decisions:
 
@@ -71,12 +72,13 @@ Notable engineering decisions:
 | Structured schema valid | **40/40 (100%)** |
 | All requested parts present | **40/40 (100%)** |
 | Missing-content notes present | **40/40 (100%)** |
-| p50 latency | 6.45 s |
-| p95 latency | 11.67 s |
-| Prompt tokens | 101,105 |
-| Completion tokens | 14,362 |
+| UI interaction checks | **22/22 (100%)** |
+| p50 latency | 6.70 s |
+| p95 latency | 11.43 s |
+| Prompt tokens | 103,867 |
+| Completion tokens | 15,749 |
 | Embedding tokens | 329 |
-| Estimated list cost | **$0.0238 for 40 questions** (~$0.0006 each) |
+| Estimated list cost | **$0.0250 for 40 questions** (~$0.0006 each) |
 
 Specific failure cases from the first version now behave correctly:
 
@@ -101,6 +103,11 @@ Specific failure cases from the first version now behave correctly:
 - **The cache-first ablation is useful evidence.** 93% token savings looked
   attractive but the answer depth was unacceptable; the comparison makes the
   cost/quality trade explicit.
+- **Evidence is part of the interface.** The two-column layout keeps the answer
+  and the original passages visible together. Inline markers, source selection
+  and page-anchored PDF links turn “cited” from a label into an action. The UI
+  suite verifies the selection loop, sticky panel, mobile collapse and retry
+  state (22/22).
 
 ## Threats to validity
 

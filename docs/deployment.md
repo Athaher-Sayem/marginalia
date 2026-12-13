@@ -62,9 +62,27 @@ npm run dev
 ```
 
 - `http://localhost:3000/api/health` → `sections: 16, embedded: 16`
-- “What is supervised learning?” → structured answer, page sources
+- “What is supervised learning?” → structured answer, inline citations, source
+  cards on the right
+- Click a `[1]` citation → the matching source card selects and the panel scrolls
+- Click **View in PDF** → the real PDF opens at the cited page
 - “What is reinforcement learning?” → Outside the PDFs · Wikipedia
 - “Who won the world cup?” → not covered decline
+
+The two source PDFs are committed in `public/pdfs/` and are served by the app.
+If you replace the source PDFs, re-run `extract → chunks → seed` and copy the new
+files into `public/pdfs/` with the same slugs:
+`supervised-machine-learning.pdf` and `unsupervised-machine-learning.pdf`.
+
+Run the interaction suite with the dev server running:
+
+```bash
+npx playwright install chromium
+npm run ui-check
+```
+
+It checks the two-column layout, citation↔source selection, sticky panel, real
+PDF href, mobile collapse, loading state and error/retry (22 checks).
 
 ## 5. GitHub
 

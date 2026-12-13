@@ -16,7 +16,8 @@
     "chunks": "tsx scripts/chunk.ts",
     "seed": "tsx scripts/seed.ts",
     "eval": "tsx scripts/eval.ts",
-    "screenshots": "node scripts/screenshots.mjs"
+    "screenshots": "node scripts/screenshots.mjs",
+    "ui-check": "node scripts/ui-check.mjs"
   },
   "engines": {
     "node": ">=20.9"

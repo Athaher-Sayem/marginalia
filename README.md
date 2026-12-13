@@ -17,6 +17,10 @@ source passages. Nothing is served from a thin pre-written answer cache.
 - Forces a **strict JSON schema**: summary, 2–3 structured blocks, a note when
   something is missing, and exact source quotes
 - Verifies every quote against the section it cites before showing it
+- Renders a **two-column research workspace**: answer on the left, sticky
+  **Sources** panel on the right
+- Adds clickable inline `[1]` citations, source selection, and **View in PDF**
+  links that open the original document at the cited page
 - Answers anything outside the PDFs from Wikipedia or general knowledge, clearly
   labelled, and declines non-ML questions
 - Uses no answer cache, so answers cannot go stale or thin
@@ -37,6 +41,8 @@ token cost, so the cache was removed. A generated answer now costs roughly
   - `qwen3-embedding-8b` — embeddings
   - `deepseek-v4.1-flash` — structured answers (zero data retention)
 - **Wikipedia** REST API for free outside references
+- **Browser PDF viewer** for the original pages, linked at `#page=N`
+- **Playwright** for the 22-check UI interaction suite
 - No vector index: 16 sections make an exact cosine scan faster than an index,
   and pgvector HNSW caps at 2,000 dimensions anyway
 
@@ -51,7 +57,8 @@ question
        max ≥ 0.44 → full-corpus structured answer
   → DeepSeek strict JSON schema
   → validate schema, verify quotes, retry once if invalid
-  → render summary + blocks + page sources
+  → render summary + blocks + inline [n] citations on the left,
+       source cards with page ranges and PDF links on the right
 ```
 
 If embeddings are temporarily unavailable, the pipeline falls back to the full
@@ -109,7 +116,8 @@ refuses to finish unless it receives 16 vectors at 4096 dimensions.
 | `npm run chunks` | Split into heading-based sections |
 | `npm run seed` | Embed and load 16 sections |
 | `npm run eval` | 40-question structured evaluation → `eval/report.md` |
-| `npm test` | 16 unit tests for schema, quotes, embeddings, prompts |
+| `npm run ui-check` | 22 Playwright checks: citations, sources, sticky, mobile, retry |
+| `npm test` | 19 unit tests for schema, quotes, embeddings, prompts |
 | `npm run build` | Production build |
 | `npm run screenshots` | Capture desktop and 390px screenshots |
 
@@ -117,19 +125,24 @@ refuses to finish unless it receives 16 vectors at 4096 dimensions.
 
 ```
 app/
-  page.tsx                 the page
+  page.tsx                 hero, document count, workspace
   api/ask/route.ts         validate, rate limit, answer, log
   api/health/route.ts      database and embedding health
-components/AskPanel.tsx    question input, examples, structured answer
+components/
+  AskPanel.tsx             input, loading/error, mobile sources, suggestions
+  AnswerView.tsx           summary, blocks, inline citations
+  SourcePanel.tsx          sticky sources, cards, PDF links, states
+  CitationText.tsx         [n] markers, bold, italic, inline code
 lib/
   embed.ts                 Qwen3 embedding client with retries
   scope.ts                 cosine scope gate + section ranking
   prompts.ts               full-corpus prompt + JSON schema + outside prompt
-  answer.ts                schema validation and verbatim quote verification
+  answer.ts                schema validation, quote verification, marker renumbering
   pipeline.ts              scope → generate → verify → route
   llm.ts  wiki.ts          model and Wikipedia clients
   guard.ts  db.ts          rate limits, logging, pooled Postgres
-scripts/                   extract, chunk, embed/seed, evaluate, screenshots
+public/pdfs/               both source PDFs, served for View in PDF
+scripts/                   extract, chunk, embed/seed, evaluate, screenshots, ui-check
 supabase/schema.sql        final schema (no cache table)
 eval/golden.json           40-question evaluation set
 docs/                      architecture, cost, deployment, report notes
@@ -146,10 +159,11 @@ docs/                      architecture, cost, deployment, report notes
 | Structured schema valid | **40/40** |
 | All requested parts present | **40/40** |
 | Notes present when required | **40/40** |
-| p50 latency | 6.45 s |
-| p95 latency | 11.67 s |
-| Tokens (40 questions) | 101,105 in + 14,362 out + 329 embedding |
-| Estimated list cost | **$0.0238** (~$0.0006 each) |
+| UI interaction checks | **22/22** |
+| p50 latency | 6.70 s |
+| p95 latency | 11.43 s |
+| Tokens (40 questions) | 103,867 in + 15,749 out + 329 embedding |
+| Estimated list cost | **$0.0250** (~$0.0006 each) |
 
 Full table: [`eval/report.md`](eval/report.md).
 
@@ -176,6 +190,8 @@ calls are effectively free (~$0.0000001 each).
 ## Known limits
 
 - An answer takes 5–8 seconds. There is no cache and no streaming yet.
+- Source PDFs open in the browser’s built-in viewer at the cited page; there is
+  no embedded PDF viewer component.
 - Your workspace exposes only DeepSeek V4.1 Flash as a general chat model. A
   second model, Muse Spark Contributor, trains on request data and is not used.
   Switching to a stronger model later is a single environment variable.
