@@ -1,5 +1,7 @@
 # Marginalia
 
+**Live:** https://marginalia-henna.vercel.app
+
 A small, cost-aware RAG reader for two machine learning PDFs. It answers from the
 notes first, and says clearly when an answer comes from outside them.
 

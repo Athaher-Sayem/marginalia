@@ -47,6 +47,8 @@ hits need no embedding call at all.
 | Tests | Vitest, 22 unit tests |
 | Evaluation | 30-question golden set, route + heading accuracy |
 
+Live deployment: <https://marginalia-henna.vercel.app>
+
 Safety and operational details: RLS with no policies, hashed IP rate limiting,
 prompt-injection instructions, input validation, 30 s route limit, `after()`
 logging that does not delay responses.

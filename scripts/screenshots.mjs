@@ -43,12 +43,11 @@ for (const mode of modes) {
   });
 
   await page.locator(".example .ask-this").first().click();
-  await page.waitForSelector(".answer-meta", { timeout: 90_000 });
+  await page.waitForSelector(".answer .provenance", { timeout: 90_000 });
   await page.waitForTimeout(500);
 
-  const badge = (await page.locator(".answer-card .badge").first().innerText()).replace(/\n/g, " ");
-  const meta = await page.locator(".answer-meta").first().innerText();
-  console.log(`${mode.name}: badge "${badge}" · ${meta}`);
+  const provenance = (await page.locator(".answer .provenance").first().innerText()).replace(/\n/g, " ");
+  console.log(`${mode.name}: provenance "${provenance}"`);
 
   await page.screenshot({
     path: `docs/screenshots/${mode.name}-answer.png`,

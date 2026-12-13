@@ -8,15 +8,15 @@ type Status = "idle" | "loading" | "ready" | "error";
 
 type Props = { examples: Example[] };
 
-const BADGES: Record<
+const PROVENANCE: Record<
   AskResponse["route"],
   { label: string; detail?: string; tone: "sage" | "amber" | "neutral" }
 > = {
-  cache: { label: "From your PDFs", detail: "cached", tone: "sage" },
+  cache: { label: "From your PDFs", tone: "sage" },
   pdf: { label: "From your PDFs", tone: "sage" },
   wiki: { label: "Outside the PDFs", detail: "Wikipedia", tone: "amber" },
   model: { label: "Outside the PDFs", detail: "general knowledge", tone: "amber" },
-  offtopic: { label: "Outside scope", tone: "neutral" },
+  offtopic: { label: "Not covered by the PDFs", tone: "neutral" },
 };
 
 function sessionId(): string {
@@ -32,22 +32,11 @@ function sessionId(): string {
   }
 }
 
-function documentLabel(slug: string): string {
-  return slug.includes("unsupervised") ? "Unsupervised" : "Supervised";
-}
-
 function pageLabel(citation: Citation): string {
   if (citation.pageEnd && citation.pageEnd !== citation.page) {
-    return `pages ${citation.page}–${citation.pageEnd}`;
+    return `pp. ${citation.page}–${citation.pageEnd}`;
   }
-  return `page ${citation.page}`;
-}
-
-function metaLabel(meta: AskResponse["meta"]): string {
-  if (meta.cached) return "Instant · 0 tokens";
-  const seconds = (meta.latencyMs / 1000).toFixed(1);
-  const tokens = meta.tokensIn + meta.tokensOut;
-  return `${tokens.toLocaleString()} tokens · ${seconds}s`;
+  return `p. ${citation.page}`;
 }
 
 export function AskPanel({ examples }: Props) {
@@ -123,7 +112,7 @@ export function AskPanel({ examples }: Props) {
     void ask(value);
   }
 
-  const badge = result ? BADGES[result.route] : null;
+  const provenance = result ? PROVENANCE[result.route] : null;
 
   return (
     <>
@@ -138,7 +127,7 @@ export function AskPanel({ examples }: Props) {
           rows={1}
           maxLength={300}
           value={question}
-          placeholder="What is the difference between supervised and unsupervised learning?"
+          placeholder="Ask about supervised or unsupervised learning"
           onChange={(event) => {
             setQuestion(event.target.value);
             resize(event.currentTarget);
@@ -153,7 +142,7 @@ export function AskPanel({ examples }: Props) {
           aria-label="Ask this question"
           disabled={status === "loading" || question.trim().length < 3}
         >
-          <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <svg width="17" height="17" viewBox="0 0 20 20" fill="none" aria-hidden="true">
             <path
               d="M4 10h11M10.5 5l5 5-5 5"
               stroke="currentColor"
@@ -165,106 +154,93 @@ export function AskPanel({ examples }: Props) {
         </button>
       </form>
       <p className="hint" id="ask-hint">
-        Enter to ask · Shift + Enter for a new line · 20 questions an hour
+        Enter to ask
       </p>
 
       <div className="result" ref={resultRef} aria-live="polite">
         {status === "loading" && (
-          <div className="answer-card loading-card" role="status">
-            <span className="badge tone-neutral">Reading the notes</span>
-            <div className="skeleton" aria-hidden="true">
-              <span />
-              <span />
-              <span />
-            </div>
+          <div className="reading" role="status">
+            <span>Reading the notes</span>
+            <span className="reading-dots" aria-hidden="true">
+              <i>.</i>
+              <i>.</i>
+              <i>.</i>
+            </span>
           </div>
         )}
 
         {status === "error" && (
-          <div className="answer-card error-card" role="alert">
-            <span className="badge tone-neutral">Not available</span>
-            <p className="answer-text">{error}</p>
+          <div className="notice" role="alert">
+            <p className="notice-label">Could not answer</p>
+            <p className="notice-text">{error}</p>
           </div>
         )}
 
-        {status === "ready" && result && badge && (
-          <article className="answer-card">
-            <div className="answer-top">
-              <span className={`badge tone-${badge.tone}`}>
-                {badge.label}
-                {badge.detail && <span className="badge-detail">· {badge.detail}</span>}
-              </span>
-              <span className="answer-meta">{metaLabel(result.meta)}</span>
+        {status === "ready" && result && provenance && (
+          <article className="answer">
+            <div className={`provenance tone-${provenance.tone}`}>
+              <span className="provenance-dot" aria-hidden="true" />
+              <span>{provenance.label}</span>
+              {provenance.detail && result.route === "wiki" && result.sourceUrl ? (
+                <a
+                  className="provenance-link"
+                  href={result.sourceUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {provenance.detail}
+                </a>
+              ) : provenance.detail ? (
+                <span className="provenance-detail">{provenance.detail}</span>
+              ) : null}
             </div>
 
             <p className="answer-text">{result.answer}</p>
 
-            {result.sourceUrl && (
-              <a className="source-link" href={result.sourceUrl} target="_blank" rel="noreferrer">
-                Read the Wikipedia source <span aria-hidden="true">↗</span>
-              </a>
-            )}
-
             {result.citations.length > 0 && (
-              <details className="citations">
+              <details className="sources">
                 <summary>
-                  <span>
-                    {result.citations.length} source passage
-                    {result.citations.length === 1 ? "" : "s"}
-                  </span>
-                  <span className="chev" aria-hidden="true">
-                    ⌄
-                  </span>
+                  {result.citations.length} source passage
+                  {result.citations.length === 1 ? "" : "s"}
                 </summary>
                 <ul>
                   {result.citations.map((citation, index) => (
                     <li key={`${citation.heading}-${index}`}>
-                      <div className="cite-head">
-                        <span>{documentLabel(citation.document)}</span>
-                        <span>{pageLabel(citation)}</span>
+                      <span className="cite-page">{pageLabel(citation)}</span>
+                      <div>
+                        <p className="cite-heading">{citation.heading}</p>
+                        <blockquote>{citation.quote}</blockquote>
                       </div>
-                      <p className="cite-heading">{citation.heading}</p>
-                      <blockquote>{citation.quote}</blockquote>
                     </li>
                   ))}
                 </ul>
               </details>
             )}
-
-            {result.route === "cache" && (
-              <p className="footnote">
-                Served from the pre-built answer cache — no model tokens were spent.
-              </p>
-            )}
-            {result.route === "model" && (
-              <p className="footnote">
-                No suitable Wikipedia article was found, so this comes from general knowledge.
-              </p>
-            )}
-            {result.route === "offtopic" && (
-              <p className="footnote">
-                This reading companion only answers questions about machine learning.
-              </p>
-            )}
           </article>
         )}
       </div>
 
-      <div className="section-label" aria-hidden="true">
-        Try one
-      </div>
-      <div className="examples">
-        {examples.map((example, index) => (
-          <article className="example" key={example.question}>
-            <span className="example-index">{String(index + 1).padStart(2, "0")}</span>
-            <h2>{example.question}</h2>
-            <p>{example.answer}</p>
-            <button type="button" className="ask-this" onClick={() => askExample(example.question)}>
-              Ask this <span aria-hidden="true">→</span>
-            </button>
-          </article>
-        ))}
-      </div>
+      <section className="examples-section" aria-label="Example questions">
+        <p className="examples-intro">A few questions to begin with.</p>
+        <div className="examples">
+          {examples.map((example) => (
+            <article className="example" key={example.question}>
+              <div className="example-copy">
+                <h2>{example.question}</h2>
+                <p>{example.answer}</p>
+              </div>
+              <button
+                type="button"
+                className="ask-this"
+                onClick={() => askExample(example.question)}
+                aria-label={`Ask: ${example.question}`}
+              >
+                Ask
+              </button>
+            </article>
+          ))}
+        </div>
+      </section>
     </>
   );
 }

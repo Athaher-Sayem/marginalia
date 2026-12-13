@@ -44,8 +44,8 @@ saving:  93.0%
 The full table is in [`../eval/report.md`](../eval/report.md). The numbers are
 routing-based estimates: cache hits are exactly zero, retrieval answers are
 estimated from the section text plus the prompt. Live per-request usage is read
-from `usage.prompt_tokens` and `usage.completion_tokens` and shown under each
-answer in the UI.
+from `usage.prompt_tokens` and `usage.completion_tokens` and returned in the API
+response; it is kept out of the reading interface.
 
 ## Sensitivity
 

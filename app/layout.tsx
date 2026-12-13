@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Inter } from "next/font/google";
+import { Fraunces, Instrument_Sans } from "next/font/google";
 import "./globals.css";
 
 const serif = Fraunces({
@@ -9,7 +9,7 @@ const serif = Fraunces({
   style: ["normal", "italic"],
 });
 
-const sans = Inter({
+const sans = Instrument_Sans({
   subsets: ["latin"],
   variable: "--font-sans",
   display: "swap",
@@ -18,7 +18,7 @@ const sans = Inter({
 export const metadata: Metadata = {
   title: "Marginalia — ask the machine learning notes",
   description:
-    "A small reading companion for two machine learning PDFs. Answers come from the notes, with the exact passages they were taken from.",
+    "A quiet reading companion for two machine learning PDFs. Answers come from the notes, with the passages they came from.",
   robots: { index: true, follow: true },
 };
 
