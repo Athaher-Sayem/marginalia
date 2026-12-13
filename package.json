@@ -10,6 +10,8 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "check-db": "tsx scripts/check-db.ts",
+    "apply-schema": "tsx scripts/apply-schema.ts",
     "extract": "tsx scripts/extract.ts",
     "chunks": "tsx scripts/chunk.ts",
     "seed": "tsx scripts/seed.ts",
