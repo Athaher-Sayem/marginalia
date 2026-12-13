@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Ask the notes: a cost-aware RAG reader for two machine learning PDFs.",
+  "description": "Full-context structured RAG reader for two machine learning PDFs.",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

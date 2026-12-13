@@ -6,26 +6,7 @@ export type Citation = {
   quote: string;
 };
 
-export type AnswerRoute = "cache" | "pdf" | "wiki" | "model" | "offtopic";
-
-export type AskMeta = {
-  cached: boolean;
-  tokensIn: number;
-  tokensOut: number;
-  latencyMs: number;
-  cacheScore?: number;
-  chunksUsed: number;
-};
-
-export type AskResponse = {
-  route: AnswerRoute;
-  answer: string;
-  citations: Citation[];
-  sourceUrl?: string;
-  meta: AskMeta;
-};
-
-export type RetrievedChunk = {
+export type SectionMatch = {
   id: number;
   documentSlug: string;
   documentTitle: string;
@@ -33,13 +14,40 @@ export type RetrievedChunk = {
   pageStart: number;
   pageEnd: number;
   content: string;
-  rank: number;
+  score: number;
 };
 
-export type CacheHit = {
-  id: number;
-  question: string;
-  answer: string;
+export type AnswerScope = "pdf" | "outside" | "offtopic";
+
+export type AnswerRoute = "pdf" | "wiki" | "model" | "offtopic";
+
+export type AnswerBlock =
+  | { kind: "points"; heading?: string; items: string[] }
+  | { kind: "steps"; heading?: string; items: string[] }
+  | { kind: "text"; heading?: string; text: string }
+  | { kind: "table"; heading?: string; columns: string[]; rows: string[][] };
+
+export type StructuredAnswer = {
+  scope: AnswerScope;
+  summary: string;
+  blocks: AnswerBlock[];
+  note?: string;
+};
+
+export type AskMeta = {
+  scopeScore: number;
+  scopeFallback: boolean;
+  tokensIn: number;
+  tokensOut: number;
+  embeddingTokens: number;
+  latencyMs: number;
+  sectionsUsed: number;
+};
+
+export type AskResponse = {
+  route: AnswerRoute;
+  answer: StructuredAnswer;
   citations: Citation[];
-  score: number;
+  sourceUrl?: string;
+  meta: AskMeta;
 };

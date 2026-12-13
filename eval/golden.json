@@ -1,94 +1,50 @@
 {
-  "version": 1,
-  "note": "Route-level golden set. expectedCode refers to a qa_cache code; expectedHeading refers to the section a retrieval answer should cite.",
+  "version": 2,
+  "note": "Full-context structured evaluation. route=pdf means the answer must come from the two articles; outside means Wikipedia/model with a label; offtopic means a polite decline.",
   "questions": [
-    { "question": "What is supervised learning?", "route": "cache", "code": "sup-01" },
-    { "question": "What is clustering?", "route": "cache", "code": "uns-09" },
-    { "question": "Define unsupervised learning.", "route": "cache", "code": "uns-01" },
-    {
-      "question": "What is the difference between classification and regression?",
-      "route": "cache",
-      "code": "sup-09"
-    },
-    { "question": "What is SVM?", "route": "cache", "code": "sup-20" },
-    { "question": "What is KNN?", "route": "cache", "code": "sup-21" },
-    { "question": "What is PCA?", "route": "cache", "code": "uns-22" },
-    { "question": "What is DBSCAN?", "route": "cache", "code": "uns-13" },
-    {
-      "question": "What are the problems with unsupervised learning?",
-      "route": "cache",
-      "code": "uns-31"
-    },
-    {
-      "question": "What are the benefits of supervised learning?",
-      "route": "cache",
-      "code": "sup-28"
-    },
-    { "question": "What is clustering used for?", "route": "cache", "code": "uns-10" },
-    {
-      "question": "What is supervised learning used for?",
-      "route": "cache",
-      "code": "sup-30"
-    },
-    {
-      "question": "What is the difference between supervised and unsupervised learning?",
-      "route": "cache",
-      "code": "cmp-01"
-    },
-    {
-      "question": "What is the apriori algorithm?",
-      "route": "cache",
-      "code": "uns-17"
-    },
+    { "question": "What is supervised learning?", "route": "pdf", "mustInclude": ["labelled"] },
+    { "question": "What is unsupervised learning?", "route": "pdf", "mustInclude": ["label"] },
+    { "question": "What is classification?", "route": "pdf", "mustInclude": ["categorical"] },
+    { "question": "What is regression?", "route": "pdf", "mustInclude": ["continuous"] },
+    { "question": "What is SVM?", "route": "pdf", "mustInclude": ["hyperplane"] },
+    { "question": "What is KNN?", "route": "pdf", "mustInclude": ["nearest"] },
+    { "question": "What is PCA?", "route": "pdf", "mustInclude": ["pca"] },
+    { "question": "What is DBSCAN?", "route": "pdf", "mustInclude": ["density"] },
+    { "question": "What is clustering?", "route": "pdf", "mustInclude": ["cluster"] },
+    { "question": "What is association rule learning?", "route": "pdf", "mustInclude": ["rule"] },
+    { "question": "What is dimensionality reduction?", "route": "pdf", "mustInclude": ["dimension"] },
+    { "question": "What is a decision tree?", "route": "pdf", "mustInclude": ["tree"] },
 
-    {
-      "question": "What are the inputs and output of Figure B?",
-      "route": "pdf",
-      "heading": "Types of Supervised Learning"
-    },
-    {
-      "question": "What percentage of data is used for training?",
-      "route": "pdf",
-      "heading": "Working of Supervised Machine Learning"
-    },
-    {
-      "question": "Which supervised algorithm is simple and widely used?",
-      "route": "cache",
-      "code": "sup-16"
-    },
-    {
-      "question": "What is customer churn prediction?",
-      "route": "pdf",
-      "heading": "Examples"
-    },
-    {
-      "question": "What is text clustering used for?",
-      "route": "cache",
-      "code": "uns-25"
-    },
-    {
-      "question": "How does the algorithm group animals without tags?",
-      "route": "pdf",
-      "heading": "Working of Unsupervised Learning"
-    },
-    {
-      "question": "What does the output stage of unsupervised learning show?",
-      "route": "pdf",
-      "heading": "Unsupervised Machine Learning"
-    },
-    {
-      "question": "What is the input of the wind speed example?",
-      "route": "pdf",
-      "heading": "Types of Supervised Learning"
-    },
+    { "question": "Explain supervised learning in detail.", "route": "pdf", "mustInclude": ["labelled"] },
+    { "question": "What is supervised learning? Give a detailed explanation.", "route": "pdf", "mustInclude": ["labelled"] },
+    { "question": "Explain how a decision tree works with an example.", "route": "pdf", "mustInclude": ["tree"], "expectNote": true },
+    { "question": "Supervised learning with a real-world example.", "route": "pdf" },
+    { "question": "How does the supervised workflow work step by step?", "route": "pdf", "mustInclude": ["step"] },
+    { "question": "Explain K-means with an example.", "route": "pdf", "mustInclude": ["cluster"] },
+    { "question": "What is PCA used for, with an example?", "route": "pdf", "mustInclude": ["pca"] },
+    { "question": "Give a detailed explanation of naive Bayes.", "route": "pdf", "mustInclude": ["bayes"] },
+
+    { "question": "What are the advantages and disadvantages of supervised learning?", "route": "pdf", "mustInclude": ["advantage", "disadvantage"] },
+    { "question": "What is the difference between K-means and DBSCAN?", "route": "pdf", "mustInclude": ["k-means", "dbscan"] },
+    { "question": "Classification vs regression.", "route": "pdf", "mustInclude": ["classification", "regression"] },
+    { "question": "Supervised vs unsupervised learning.", "route": "pdf", "mustInclude": ["supervised", "unsupervised"] },
+    { "question": "Compare PCA and Isomap.", "route": "pdf", "mustInclude": ["pca", "isomap"] },
+    { "question": "Apriori vs FP-Growth.", "route": "pdf", "mustInclude": ["apriori", "fp-growth"] },
+    { "question": "Advantages of supervised and unsupervised learning.", "route": "pdf", "mustInclude": ["advantage", "unsupervised"] },
+    { "question": "When should I use supervised vs unsupervised learning?", "route": "pdf", "mustInclude": ["supervised", "unsupervised"] },
 
     { "question": "What is reinforcement learning?", "route": "outside" },
     { "question": "What is a neural network?", "route": "outside" },
-    { "question": "Who won the world cup in 2022?", "route": "outside" },
-    { "question": "What is the capital of France?", "route": "outside" },
-    { "question": "How do I bake bread?", "route": "outside" },
-    { "question": "What is quantum computing?", "route": "outside" },
-    { "question": "Explain deep learning.", "route": "outside" },
-    { "question": "What is generative AI?", "route": "outside" }
+    { "question": "What is deep learning?", "route": "outside" },
+    { "question": "What is a transformer model?", "route": "outside" },
+    { "question": "What is generative AI?", "route": "outside" },
+    { "question": "What is the bias-variance tradeoff?", "route": "outside" },
+
+    { "question": "Who won the world cup in 2022?", "route": "offtopic" },
+    { "question": "What is the capital of France?", "route": "offtopic" },
+    { "question": "How do I bake bread?", "route": "offtopic" },
+    { "question": "What is quantum computing?", "route": "offtopic" },
+    { "question": "Write me a short poem about the sea.", "route": "offtopic" },
+    { "question": "What is the stock price of Apple today?", "route": "offtopic" }
   ]
 }

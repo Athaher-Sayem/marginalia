@@ -29,6 +29,7 @@ for (const mode of modes) {
     deviceScaleFactor: mode.deviceScaleFactor,
     isMobile: mode.isMobile,
     hasTouch: mode.hasTouch,
+    extraHTTPHeaders: { "x-real-ip": "10.20.30.40" },
   });
 
   await page.goto(base, { waitUntil: "networkidle" });

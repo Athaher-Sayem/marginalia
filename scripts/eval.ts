@@ -1,23 +1,43 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { config } from "dotenv";
 import postgres from "postgres";
-import { lookupCache } from "../lib/cache.js";
-import { retrieveChunks } from "../lib/retrieval.js";
+import { answerQuestion } from "../lib/pipeline.js";
 
 config({ path: ".env.local", quiet: true });
 
 type Golden = {
   question: string;
-  route: "cache" | "pdf" | "outside";
-  code?: string;
-  heading?: string;
+  route: "pdf" | "outside" | "offtopic";
+  mustInclude?: string[];
+  expectNote?: boolean;
+};
+
+type Result = {
+  question: string;
+  expected: Golden["route"];
+  predicted: string;
+  routeOk: boolean;
+  structureOk: boolean;
+  intentOk: boolean;
+  noteOk: boolean;
+  pass: boolean;
+  blocks: string;
+  citations: number;
+  note: string;
+  scopeScore: number;
+  tokensIn: number;
+  tokensOut: number;
+  embeddingTokens: number;
+  latencyMs: number;
+  summary: string;
+  error?: string;
 };
 
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL missing");
 
 const sql = postgres(url, {
-  max: 3,
+  max: 2,
   prepare: false,
   ssl: process.env.DATABASE_SSL === "disable" ? false : "require",
   onnotice: () => {},
@@ -27,153 +47,175 @@ const golden = JSON.parse(await readFile("eval/golden.json", "utf8")) as {
   questions: Golden[];
 };
 
-const CORPUS_TOKENS = 2364;
-const PROMPT_TOKENS = 220;
-
-type Result = {
-  question: string;
-  expected: string;
-  predicted: string;
-  detail: string;
-  pass: boolean;
-  tokens: number;
-  latencyMs: number;
-};
+const arg = process.argv[2];
+const limit = arg ? Math.max(1, Number(arg)) : golden.questions.length;
+const questions = golden.questions.slice(0, limit);
 
 const rows: Result[] = [];
 
-for (const item of golden.questions) {
+for (const [index, item] of questions.entries()) {
   const started = performance.now();
+  console.log(`[${index + 1}/${questions.length}] ${item.question}`);
 
-  const cache = await lookupCache(sql, item.question);
-  const kept = await retrieveChunks(sql, item.question, 3);
+  try {
+    const result = await answerQuestion(sql, item.question, {
+      sessionId: "eval-structured-001",
+    });
 
-  let code: string | null = null;
-  let canonicalId: number | null = null;
-  if (cache) {
-    const [row] = await sql<{ code: string | null; canonical_id: number }[]>`
-      select code, coalesce(canonical_id, id)::int as canonical_id
-      from qa_cache where id = ${cache.id}
-    `;
-    code = row?.code ?? null;
-    canonicalId = row?.canonical_id ?? null;
+    const text = [
+      result.answer.summary,
+      JSON.stringify(result.answer.blocks),
+      result.answer.note ?? "",
+    ]
+      .join(" ")
+      .toLowerCase();
+
+    const routeOk =
+      item.route === "outside"
+        ? result.route === "wiki" || result.route === "model"
+        : result.route === item.route;
+
+    const structureOk =
+      result.answer.blocks.length >= 1 &&
+      result.answer.summary.length > 0 &&
+      (item.route !== "pdf" || result.citations.length > 0);
+
+    const intentOk = (item.mustInclude ?? []).every((token) =>
+      text.includes(token.toLowerCase()),
+    );
+    const noteOk = !item.expectNote || Boolean(result.answer.note);
+    const pass = routeOk && structureOk && intentOk && noteOk;
+
+    rows.push({
+      question: item.question,
+      expected: item.route,
+      predicted: result.route,
+      routeOk,
+      structureOk,
+      intentOk,
+      noteOk,
+      pass,
+      blocks: result.answer.blocks.map((block) => block.kind).join(", "),
+      citations: result.citations.length,
+      note: result.answer.note ?? "",
+      scopeScore: result.meta.scopeScore,
+      tokensIn: result.meta.tokensIn,
+      tokensOut: result.meta.tokensOut,
+      embeddingTokens: result.meta.embeddingTokens,
+      latencyMs: result.meta.latencyMs,
+      summary: result.answer.summary,
+    });
+
+    console.log(
+      `  ${pass ? "PASS" : "FAIL"} route=${result.route} score=${result.meta.scopeScore} blocks=${result.answer.blocks.length} cites=${result.citations.length} ${(result.meta.latencyMs / 1000).toFixed(1)}s`,
+    );
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    rows.push({
+      question: item.question,
+      expected: item.route,
+      predicted: "error",
+      routeOk: false,
+      structureOk: false,
+      intentOk: false,
+      noteOk: false,
+      pass: false,
+      blocks: "",
+      citations: 0,
+      note: "",
+      scopeScore: 0,
+      tokensIn: 0,
+      tokensOut: 0,
+      embeddingTokens: 0,
+      latencyMs: Math.round(performance.now() - started),
+      summary: "",
+      error: message,
+    });
+    console.log(`  FAIL error: ${message}`);
   }
-
-  let expectedCanonicalId: number | null = null;
-  if (item.route === "cache" && item.code) {
-    const [row] = await sql<{ canonical_id: number }[]>`
-      select coalesce(canonical_id, id)::int as canonical_id
-      from qa_cache where code = ${item.code}
-    `;
-    expectedCanonicalId = row?.canonical_id ?? null;
-  }
-
-  let predicted: string;
-  let detail: string;
-  let pass = false;
-  let tokens = PROMPT_TOKENS;
-
-  if (cache) {
-    predicted = "cache";
-    detail = `${cache.question} [${cache.score.toFixed(2)}]`;
-    pass =
-      item.route === "cache" &&
-      canonicalId !== null &&
-      expectedCanonicalId !== null &&
-      canonicalId === expectedCanonicalId;
-    tokens = 0;
-  } else if (kept.length > 0) {
-    predicted = "pdf";
-    detail = kept[0]!.heading;
-    pass = item.route === "pdf" && item.heading === kept[0]!.heading;
-    tokens += kept.reduce((sum, chunk) => sum + Math.ceil(chunk.content.length / 4), 0);
-  } else {
-    predicted = "outside";
-    detail = "no matching section";
-    pass = item.route === "outside";
-  }
-
-  rows.push({
-    question: item.question,
-    expected: item.route === "cache" ? `cache:${item.code}` : `${item.route}:${item.heading ?? ""}`,
-    predicted: predicted === "cache" ? `cache:${code ?? "?"}` : `${predicted}:${detail}`,
-    detail,
-    pass,
-    tokens,
-    latencyMs: Math.round(performance.now() - started),
-  });
 }
 
-const byRoute = (route: string) => rows.filter((row) => row.expected.startsWith(route));
-const summary = (group: Result[]) => ({
-  total: group.length,
-  passed: group.filter((row) => row.pass).length,
-  accuracy: group.length === 0 ? 0 : group.filter((row) => row.pass).length / group.length,
-});
+const count = (predicate: (row: Result) => boolean) => rows.filter(predicate).length;
+const latencies = rows.map((row) => row.latencyMs).sort((a, b) => a - b);
+const p50 = latencies[Math.floor(latencies.length * 0.5)] ?? 0;
+const p95 = latencies[Math.floor(latencies.length * 0.95)] ?? 0;
+const tokensIn = rows.reduce((sum, row) => sum + row.tokensIn, 0);
+const tokensOut = rows.reduce((sum, row) => sum + row.tokensOut, 0);
+const embeddingTokens = rows.reduce((sum, row) => sum + row.embeddingTokens, 0);
+const estimatedCost =
+  (tokensIn * 0.15 + tokensOut * 0.6 + embeddingTokens * 0.01) / 1_000_000;
 
-const cacheStats = summary(byRoute("cache"));
-const pdfStats = summary(byRoute("pdf"));
-const outsideStats = summary(byRoute("outside"));
-const overall = summary(rows);
+const routeAccuracy = count((row) => row.routeOk);
+const structureAccuracy = count((row) => row.structureOk);
+const intentAccuracy = count((row) => row.intentOk);
+const noteAccuracy = count((row) => row.noteOk);
+const overall = count((row) => row.pass);
 
-const naiveTokens = rows.length * (CORPUS_TOKENS + PROMPT_TOKENS);
-const actualTokens = rows.reduce((sum, row) => sum + row.tokens, 0);
-const savings = 1 - actualTokens / naiveTokens;
-
-console.log(`\nOverall: ${overall.passed}/${overall.total} (${(overall.accuracy * 100).toFixed(1)}%)`);
-console.log(`Cache:   ${cacheStats.passed}/${cacheStats.total} (${(cacheStats.accuracy * 100).toFixed(1)}%)`);
-console.log(`PDF:     ${pdfStats.passed}/${pdfStats.total} (${(pdfStats.accuracy * 100).toFixed(1)}%)`);
-console.log(`Outside: ${outsideStats.passed}/${outsideStats.total} (${(outsideStats.accuracy * 100).toFixed(1)}%)`);
+console.log(`\nOverall: ${overall}/${rows.length}`);
+console.log(`Route:   ${routeAccuracy}/${rows.length}`);
+console.log(`Schema:  ${structureAccuracy}/${rows.length}`);
+console.log(`Intent:  ${intentAccuracy}/${rows.length}`);
+console.log(`Notes:   ${noteAccuracy}/${rows.length}`);
+console.log(`p50 ${p50}ms, p95 ${p95}ms`);
 console.log(
-  `Tokens:  ${actualTokens} vs ${naiveTokens} naive → ${(savings * 100).toFixed(1)}% saved\n`,
+  `Tokens: ${tokensIn} in + ${tokensOut} out + ${embeddingTokens} embedding`,
 );
-
-for (const row of rows) {
-  console.log(
-    `${row.pass ? "PASS" : "FAIL"}  ${row.question}\n      expected ${row.expected}\n      got      ${row.predicted}  (${row.latencyMs}ms)`,
-  );
-}
+console.log(`Estimated list cost: $${estimatedCost.toFixed(4)}`);
 
 await mkdir("eval", { recursive: true });
 
-const report = `# Marginalia — retrieval evaluation
+const report = `# Marginalia — full-context evaluation
 
 Generated: ${new Date().toISOString()}
 
-Corpus: 2 PDFs, 16 sections, ${CORPUS_TOKENS} tokens. Cache: 200 fixed questions.
+Corpus: 2 PDFs, 16 sections, 2,364 tokens. Architecture: 4096-dim embeddings,
+scope gate at 0.50, full corpus on every generated answer, no answer cache.
 
 ## Summary
 
-| Route | Passed | Total | Accuracy |
-|---|---:|---:|---:|
-| Cache (instant, 0 tokens) | ${cacheStats.passed} | ${cacheStats.total} | ${(cacheStats.accuracy * 100).toFixed(1)}% |
-| PDF retrieval | ${pdfStats.passed} | ${pdfStats.total} | ${(pdfStats.accuracy * 100).toFixed(1)}% |
-| Outside the PDFs | ${outsideStats.passed} | ${outsideStats.total} | ${(outsideStats.accuracy * 100).toFixed(1)}% |
-| **Overall** | **${overall.passed}** | **${overall.total}** | **${(overall.accuracy * 100).toFixed(1)}%** |
-
-## Token estimate
-
-Sending both PDFs on every question costs about ${CORPUS_TOKENS + PROMPT_TOKENS} tokens.
-Measured routing for this set costs ${actualTokens} tokens, a saving of **${(savings * 100).toFixed(1)}%**
-(${naiveTokens} naive → ${actualTokens} actual).
-
-Cache hits spend zero tokens. Paper-only answers send 3 sections.
+| Metric | Result |
+|---|---:|
+| Overall pass | **${overall}/${rows.length}** |
+| Route accuracy | ${routeAccuracy}/${rows.length} |
+| Structured schema valid | ${structureAccuracy}/${rows.length} |
+| All requested parts present | ${intentAccuracy}/${rows.length} |
+| Notes present when required | ${noteAccuracy}/${rows.length} |
+| p50 latency | ${p50} ms |
+| p95 latency | ${p95} ms |
+| Prompt tokens | ${tokensIn.toLocaleString()} |
+| Completion tokens | ${tokensOut.toLocaleString()} |
+| Embedding tokens | ${embeddingTokens.toLocaleString()} |
+| Estimated list cost | $${estimatedCost.toFixed(4)} |
 
 ## Per-question results
 
-| # | Question | Expected | Predicted | Result |
-|---:|---|---|---|---|
+| # | Question | Expected | Predicted | Blocks | Cites | Score | Latency | Result |
+|---:|---|---|---|---|---:|---:|---:|---|
 ${rows
   .map(
     (row, index) =>
-      `| ${index + 1} | ${row.question.replace(/\|/g, "\\|")} | ${row.expected} | ${row.predicted.replace(/\|/g, "\\|")} | ${row.pass ? "pass" : "fail"} |`,
+      `| ${index + 1} | ${row.question.replace(/\|/g, "\\|")} | ${row.expected} | ${row.predicted} | ${row.blocks} | ${row.citations} | ${row.scopeScore.toFixed(3)} | ${(row.latencyMs / 1000).toFixed(1)}s | ${row.pass ? "pass" : "fail"} |`,
   )
   .join("\n")}
 
-## Scope
+## Failures and notes
 
-This evaluation checks **routing** — cache hit, section choice, and outside gating.
-It does not score answer wording or groundedness, which requires live model calls.
+${rows
+  .filter((row) => !row.pass)
+  .map(
+    (row) =>
+      `### ${row.question}\n\n- expected: ${row.expected}\n- predicted: ${row.predicted}\n- route: ${row.routeOk}\n- schema: ${row.structureOk}\n- intent: ${row.intentOk}\n- note: ${row.noteOk}\n- error: ${row.error ?? "none"}\n- summary: ${row.summary}\n`,
+  )
+  .join("\n")}
+
+## Method
+
+Each question is sent through the real pipeline: Qwen3-Embedding-8B (4096 dims),
+cosine scope gate, full-corpus DeepSeek V4.1 Flash call with strict JSON schema,
+quote verification against the source section, then the structured response.
+No rate limits are applied in evaluation. Tokens are taken from the API usage
+fields; cost uses list prices ($0.15 input / $0.60 output per 1M, $0.01 per 1M
+embedding), before Go allowance discounts.
 `;
 
 await writeFile("eval/report.md", report, "utf8");

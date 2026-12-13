@@ -1,7 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import type { AskResponse, Citation } from "@/lib/types";
+import type {
+  AnswerBlock,
+  AskResponse,
+  Citation,
+} from "@/lib/types";
 
 type Example = { question: string; answer: string };
 type Status = "idle" | "loading" | "ready" | "error";
@@ -12,7 +16,6 @@ const PROVENANCE: Record<
   AskResponse["route"],
   { label: string; detail?: string; tone: "sage" | "amber" | "neutral" }
 > = {
-  cache: { label: "From your PDFs", tone: "sage" },
   pdf: { label: "From your PDFs", tone: "sage" },
   wiki: { label: "Outside the PDFs", detail: "Wikipedia", tone: "amber" },
   model: { label: "Outside the PDFs", detail: "general knowledge", tone: "amber" },
@@ -37,6 +40,57 @@ function pageLabel(citation: Citation): string {
     return `pp. ${citation.page}–${citation.pageEnd}`;
   }
   return `p. ${citation.page}`;
+}
+
+function BlockView({ block }: { block: AnswerBlock }) {
+  return (
+    <section className="block">
+      {block.heading && <h3 className="block-heading">{block.heading}</h3>}
+
+      {block.kind === "points" && (
+        <ul className="points">
+          {block.items.map((item, index) => (
+            <li key={index}>{item}</li>
+          ))}
+        </ul>
+      )}
+
+      {block.kind === "steps" && (
+        <ol className="steps">
+          {block.items.map((item, index) => (
+            <li key={index}>{item}</li>
+          ))}
+        </ol>
+      )}
+
+      {block.kind === "text" && <p className="block-text">{block.text}</p>}
+
+      {block.kind === "table" && (
+        <div className="table-wrap">
+          <table aria-label={block.heading ?? "Comparison"}>
+            <thead>
+              <tr>
+                {block.columns.map((column, index) => (
+                  <th key={index} scope="col">
+                    {column}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {block.rows.map((row, rowIndex) => (
+                <tr key={rowIndex}>
+                  {row.map((cell, cellIndex) => (
+                    <td key={cellIndex}>{cell}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
 }
 
 export function AskPanel({ examples }: Props) {
@@ -195,7 +249,15 @@ export function AskPanel({ examples }: Props) {
               ) : null}
             </div>
 
-            <p className="answer-text">{result.answer}</p>
+            <p className="answer-text">{result.answer.summary}</p>
+
+            <div className="blocks">
+              {result.answer.blocks.map((block, index) => (
+                <BlockView key={index} block={block} />
+              ))}
+            </div>
+
+            {result.answer.note && <p className="answer-note">{result.answer.note}</p>}
 
             {result.citations.length > 0 && (
               <details className="sources">

@@ -21,18 +21,32 @@ try {
   await sql.unsafe(schema);
   console.log("schema applied");
 
-  const [counts] = await sql<
-    { tables: number; functions: number }[]
+  const [state] = await sql<
+    {
+      tables: number;
+      functions: number;
+      vector_version: string | null;
+      embedding_column: number;
+      cache_table: number;
+    }[]
   >`
     select
       (select count(*)::int from information_schema.tables
         where table_schema = 'public'
-          and table_name in ('documents','chunks','qa_cache','queries','rate_limits')) as tables,
+          and table_name in ('documents','chunks','queries','rate_limits')) as tables,
       (select count(*)::int from information_schema.routines
         where routine_schema = 'public'
-          and routine_name in ('match_cache','search_chunks','consume_rate','polarity_ok')) as functions
+          and routine_name in ('consume_rate','consume_limits')) as functions,
+      (select extversion from pg_extension where extname = 'vector') as vector_version,
+      (select count(*)::int from information_schema.columns
+        where table_name = 'chunks' and column_name = 'embedding') as embedding_column,
+      (select count(*)::int from information_schema.tables
+        where table_schema = 'public' and table_name = 'qa_cache') as cache_table
   `;
-  console.log(`tables: ${counts?.tables}/5, functions: ${counts?.functions}/4`);
+
+  console.log(
+    `tables: ${state?.tables}/4, functions: ${state?.functions}/2, vector: ${state?.vector_version ?? "missing"}, embedding column: ${state?.embedding_column}, qa_cache: ${state?.cache_table}`,
+  );
 } finally {
   await sql.end({ timeout: 5 });
 }

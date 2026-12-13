@@ -342,6 +342,131 @@ h1 em {
   line-height: 1.58;
 }
 
+.blocks {
+  display: grid;
+  gap: 22px;
+  margin-top: 22px;
+}
+
+.block {
+  min-width: 0;
+}
+
+.block-heading {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+
+.points,
+.steps {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.points li {
+  position: relative;
+  padding-left: 17px;
+  color: #4f483e;
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+.points li::before {
+  content: "";
+  position: absolute;
+  top: 0.62em;
+  left: 0;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.steps {
+  counter-reset: step;
+}
+
+.steps li {
+  position: relative;
+  padding-left: 26px;
+  color: #4f483e;
+  font-size: 15px;
+  line-height: 1.65;
+  counter-increment: step;
+}
+
+.steps li::before {
+  content: counter(step);
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: var(--accent);
+  font-family: var(--font-serif), Georgia, serif;
+  font-size: 13px;
+}
+
+.block-text {
+  margin: 0;
+  color: #4f483e;
+  font-family: var(--font-serif), Georgia, serif;
+  font-size: 16px;
+  line-height: 1.72;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.table-wrap table {
+  width: 100%;
+  min-width: 360px;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+.table-wrap th {
+  padding: 8px 12px 8px 0;
+  border-bottom: 1px solid var(--line-strong);
+  color: var(--muted);
+  font-weight: 500;
+  text-align: left;
+}
+
+.table-wrap td {
+  padding: 9px 12px 9px 0;
+  border-bottom: 1px solid var(--line);
+  color: #4f483e;
+  vertical-align: top;
+}
+
+.table-wrap th:first-child,
+.table-wrap td:first-child {
+  width: 30%;
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.table-wrap tr:last-child td {
+  border-bottom: 0;
+}
+
+.answer-note {
+  margin: 20px 0 0;
+  padding-left: 14px;
+  border-left: 2px solid var(--accent-soft);
+  color: var(--muted);
+  font-family: var(--font-serif), Georgia, serif;
+  font-size: 14.5px;
+  font-style: italic;
+  line-height: 1.7;
+}
+
 /* ------------------------------------------------------------------ sources */
 
 .sources {
@@ -532,6 +657,23 @@ h1 em {
 
   .answer-text {
     font-size: 19px;
+  }
+
+  .blocks {
+    gap: 20px;
+  }
+
+  .points li,
+  .steps li {
+    font-size: 14.5px;
+  }
+
+  .table-wrap table {
+    font-size: 13px;
+  }
+
+  .answer-note {
+    font-size: 14px;
   }
 
   .sources li {

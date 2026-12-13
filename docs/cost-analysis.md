@@ -6,76 +6,84 @@
 |---|---|
 | PDFs | 2 |
 | Pages | 8 |
-| Words | 1,764 |
 | Sections | 16 |
-| Corpus tokens (sum of sections) | 2,364 |
+| Words | 1,764 |
+| Corpus tokens | 2,364 |
 
-The whole corpus fits in one prompt. The cache is what makes repeated questions
-free; retrieval is what keeps misses small and citations precise.
+## Per-question model
 
-## Token model
+| Component | Tokens |
+|---|---:|
+| Full corpus | ~2,364 |
+| System prompt + schema | ~500 |
+| Question | ~20 |
+| **Input total** | **~2,900** |
+| Summary + 2–3 blocks + sources | ~300–450 |
+| **Output total** | **~350** |
 
-`PROMPT_TOKENS = 220` covers the system prompt, instructions and the question.
+At list prices ($0.15 input / $0.60 output per 1M):
 
-| Route | Prompt | Context | Completion | Approx. total |
-|---|---:|---:|---:|---:|
-| Cache hit | 0 | 0 | 0 | **0** |
-| PDF answer (3 sections) | 220 | ~440 | ~120 | **~780** |
-| Wikipedia answer | 220 | ~150 | ~120 | **~490** |
-| General knowledge | 220 | 0 | ~100 | **~320** |
+- input: 2,900 × $0.15 / 1M = **$0.000435**
+- output: 350 × $0.60 / 1M = **$0.000210**
+- embedding: ~10 tokens × $0.01 / 1M = **$0.0000001**
+- **total ≈ $0.00065 per answer**
 
-Live measurements from this deployment (from the API’s usage fields):
+The Go allowance covers the subscription; this is the equivalent list cost.
 
-- PDF answer, 3 sections: **862 tokens**
-- Wikipedia answer: **423 tokens**
-- Off-topic decline: **246 tokens**
+## Measured 40-question evaluation
 
-## Measured result
+| Metric | Result |
+|---|---:|
+| Prompt tokens | 101,105 |
+| Completion tokens | 14,362 |
+| Embedding tokens | 329 |
+| Estimated list cost | **$0.0238** |
+| Average per question | **$0.0006** |
+| p50 latency | 6.45 s |
+| p95 latency | 11.67 s |
 
-The 30-question golden set splits into 16 cache hits, 6 PDF answers and 8 outside
-questions:
+Two outside questions required a second model call (the PDF attempt returned
+`scope: outside`), which is why the input average is slightly above the model.
 
-```
-naive:   30 × (2,364 corpus + 220 prompt) = 77,520 tokens
-actual:  16 × 0 + 6 × PDF + 8 × outside    =  5,464 tokens
-saving:  93.0%
-```
+## Volume
 
-The full table is in [`../eval/report.md`](../eval/report.md). The numbers are
-routing-based estimates: cache hits are exactly zero, retrieval answers are
-estimated from the section text plus the prompt. Live per-request usage is read
-from `usage.prompt_tokens` and `usage.completion_tokens` and returned in the API
-response; it is kept out of the reading interface.
+| Volume | Estimated cost |
+|---|---:|
+| 1 question | ~$0.0006 |
+| 100 questions | ~$0.06 |
+| 1,000 questions | ~$0.60 |
+| 10,000 questions | ~$6.00 |
+| 300/day for a month | ~$5.40 |
 
-## Sensitivity
+The global 300/day cap is abuse protection, not a budget constraint. At this
+size a full month at the cap costs less than $6 in list-price terms.
 
-| Traffic mix (cache / PDF / outside) | Tokens per question | Saving vs naive |
-|---|---:|---:|
-| 100 / 0 / 0 | 0 | 100% |
-| 70 / 20 / 10 | 170 | 93.4% |
-| 50 / 30 / 20 | 270 | 89.6% |
-| 0 / 100 / 0 | 780 | 69.8% |
-| 0 / 0 / 100 | 490 | 81.0% |
+## Cache-first vs full-context
 
-Even with no cache hits, sending three sections instead of both PDFs removes
-about 70% of input tokens.
+| | Cache-first prototype | Full-context (current) |
+|---|---|---|
+| Answer source | 200 pre-written entries | Generated every time |
+| Common question | 0 tokens, instant | ~$0.0006, 5–8 s |
+| Deep / comparison question | often one-sided | full corpus, 2–3 blocks |
+| Token saving vs naive | ~93% | ~0% (full corpus) |
+| Answer depth | 2 sentences | summary + blocks + table/steps |
+| Failure mode | thin or partial answers | slower |
 
-## Why the cache is the main lever
+The cache was removed on the quality-first decision. The prototype remains in git
+history and in the report as a measured ablation.
 
-- A cache hit costs one database lookup and **zero model tokens**.
-- 200 entries cover 70 distinct answers plus 130 rephrasings, so the same answer
-  is reachable through many wordings.
-- The cache does not grow at runtime by design, so cost is predictable and
-  content cannot drift silently.
+## Why send the whole corpus
 
-## Operational cost
+2,364 tokens is small. Retrieval failures cost more in answer quality than the
+full corpus costs in tokens. Sending everything removes the top-3 recall problem
+and lets the model compare sections (advantages vs disadvantages, K-means vs
+DBSCAN) without a second retrieval step.
+
+## Free tiers
 
 | Resource | Free tier | This project |
 |---|---|---|
-| Vercel Hobby | 100 GB-hours, 100k invocations | A handful of function calls per session |
-| Supabase Free | 500 MB database | 16 sections + 200 Q&A rows (well under 1 MB) |
-| Wikipedia API | No key, rate-limited | One search + one summary per outside question |
-| OpenCode Go | Subscription allowance | Cache hits spend nothing; misses use one short call |
-
-Set `RATE_VISITOR_LIMIT` and `RATE_GLOBAL_LIMIT` in the environment to cap worst-case
-spend. Defaults are 20 per visitor per hour and 300 per day globally.
+| Vercel Hobby | 100 GB-hours, 100k invocations | A few function calls per session |
+| Supabase Free | 500 MB database | 16 sections + vectors (~300 KB) + logs |
+| Wikipedia API | No key | One search + one summary per outside question |
+| OpenCode Go | Subscription allowance | ~$0.0006 per generated answer |

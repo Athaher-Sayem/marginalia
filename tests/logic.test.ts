@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { AnswerValidationError, normalizeAnswer } from "../lib/answer";
 import { parseJsonObject } from "../lib/llm";
-import { matchTerms, normalizeQuestion, significantTerms } from "../lib/normalize";
-import { groundedUser, outsideUser } from "../lib/prompts";
-import { applyPolarity, excerpt, expandQuery } from "../lib/retrieval";
-import type { RetrievedChunk } from "../lib/types";
+import { normalizeQuestion } from "../lib/normalize";
+import { ANSWER_JSON_SCHEMA, buildOutsideUser, buildPdfUser } from "../lib/prompts";
+import { EMBEDDING_DIMENSIONS, vectorLiteral } from "../lib/scope";
+import type { SectionMatch } from "../lib/types";
 
-function chunk(overrides: Partial<RetrievedChunk>): RetrievedChunk {
+function section(overrides: Partial<SectionMatch> = {}): SectionMatch {
   return {
     id: 1,
     documentSlug: "supervised-machine-learning",
@@ -13,159 +14,195 @@ function chunk(overrides: Partial<RetrievedChunk>): RetrievedChunk {
     heading: "Supervised Machine Learning",
     pageStart: 1,
     pageEnd: 1,
-    content: "Supervised learning learns from labelled data.",
-    rank: 0.5,
+    content:
+      "Supervised learning is a type of machine learning where a model learns from labelled data, meaning each input has a correct output.",
+    score: 0.8,
+    ...overrides,
+  };
+}
+
+function rawAnswer(overrides: Record<string, unknown> = {}) {
+  return {
+    scope: "pdf",
+    summary: "Supervised learning learns from labelled data so predictions can be checked.",
+    blocks: [
+      {
+        kind: "points",
+        heading: "How it works",
+        items: ["Each input has a known output.", "The model reduces prediction errors."],
+        text: "",
+        columns: [],
+        rows: [],
+      },
+    ],
+    note: "",
+    sources: [
+      {
+        section: 1,
+        quote: "Supervised learning is a type of machine learning where a model learns from labelled data",
+      },
+    ],
     ...overrides,
   };
 }
 
 describe("normalizeQuestion", () => {
-  it("lowercases and strips punctuation", () => {
-    expect(normalizeQuestion("What is SVM?!")).toBe("what is svm");
-  });
-
-  it("collapses repeated whitespace", () => {
-    expect(normalizeQuestion("  what   is\tclustering? ")).toBe("what is clustering");
+  it("lowercases, strips punctuation and collapses whitespace", () => {
+    expect(normalizeQuestion("  What is SVM?! ")).toBe("what is svm");
   });
 
   it("corrects the common misspelling of unsupervised", () => {
     expect(normalizeQuestion("unsupervized learning")).toBe("unsupervised learning");
-    expect(normalizeQuestion("explain unsupervisd learning")).toBe("explain unsupervised learning");
   });
 });
 
-describe("matchTerms", () => {
-  it("drops corpus-wide words but keeps the learning family", () => {
-    expect(matchTerms("What is supervised machine learning?")).toEqual(["supervised"]);
-    expect(matchTerms("Explain unsupervised learning.")).toEqual(["unsupervised"]);
+describe("vectorLiteral", () => {
+  it("accepts the full 4096 dimensions", () => {
+    const literal = vectorLiteral(new Array(EMBEDDING_DIMENSIONS).fill(0.1));
+    expect(literal.startsWith("[")).toBe(true);
+    expect(literal.endsWith("]")).toBe(true);
+    expect(literal.split(",")).toHaveLength(EMBEDDING_DIMENSIONS);
   });
 
-  it("keeps 'mean' so K-means is not reduced to clustering", () => {
-    expect(matchTerms("What is K-means clustering used for?")).toEqual(["means", "clustering"]);
+  it("rejects the wrong dimension count", () => {
+    expect(() => vectorLiteral([0.1, 0.2])).toThrow(/dimensions/);
   });
 
-  it("drops filler words", () => {
-    expect(matchTerms("Can you please define classification simply?")).toEqual(["classification"]);
-  });
-});
-
-describe("significantTerms", () => {
-  it("keeps machine and learning for web relevance", () => {
-    expect(significantTerms("What is machine learning")).toContain("machine");
-    expect(significantTerms("What is machine learning")).toContain("learning");
+  it("rejects non-finite values", () => {
+    const vector = new Array(EMBEDDING_DIMENSIONS).fill(0.1);
+    vector[10] = Number.NaN;
+    expect(() => vectorLiteral(vector)).toThrow(/non-finite/);
   });
 });
 
-describe("expandQuery", () => {
-  it("spells out SVM and KNN for full-text search", () => {
-    expect(expandQuery("How does SVM work?")).toContain("Support Vector Machine");
-    expect(expandQuery("How does KNN work?")).toContain("K-nearest neighbors");
-    expect(expandQuery("What is PCA?")).toContain("Principal Component Analysis");
+describe("normalizeAnswer", () => {
+  it("keeps valid points and table blocks", () => {
+    const result = normalizeAnswer(
+      rawAnswer({
+        blocks: [
+          rawAnswer().blocks[0],
+          {
+            kind: "table",
+            heading: "Comparison",
+            items: [],
+            text: "",
+            columns: ["", "A", "B"],
+            rows: [["First", "one", "two"]],
+          },
+        ],
+      }),
+      [section()],
+    );
+
+    expect(result.answer.blocks).toHaveLength(2);
+    expect(result.answer.blocks[1]?.kind).toBe("table");
+    expect(result.citations).toHaveLength(1);
+    expect(result.citations[0]?.page).toBe(1);
   });
 
-  it("leaves ordinary questions untouched", () => {
-    expect(expandQuery("What is clustering?")).toBe("What is clustering?");
-  });
-});
-
-describe("applyPolarity", () => {
-  const supervised = chunk({ id: 1, documentSlug: "supervised-machine-learning" });
-  const unsupervised = chunk({
-    id: 2,
-    documentSlug: "unsupervised-machine-learning",
-    heading: "Unsupervised Machine Learning",
-  });
-  const advantages = chunk({ id: 3, heading: "Advantages" });
-  const disadvantages = chunk({ id: 4, heading: "Disadvantages" });
-
-  it("drops supervised chunks from an unsupervised question", () => {
-    const kept = applyPolarity("Explain unsupervised learning", [supervised, unsupervised]);
-    expect(kept.map((row) => row.documentSlug)).toEqual(["unsupervised-machine-learning"]);
-  });
-
-  it("does not drop anything for a comparison question", () => {
-    const kept = applyPolarity("Difference between supervised and unsupervised learning", [
-      supervised,
-      unsupervised,
-    ]);
-    expect(kept).toHaveLength(2);
-  });
-
-  it("keeps only the matching advantages section", () => {
-    expect(applyPolarity("What are the disadvantages?", [advantages, disadvantages])).toEqual([
-      disadvantages,
-    ]);
-  });
-
-  it("does not filter when both are asked for", () => {
-    expect(
-      applyPolarity("Advantages and disadvantages of supervised learning", [
-        advantages,
-        disadvantages,
-      ]),
-    ).toHaveLength(2);
-  });
-});
-
-describe("excerpt", () => {
-  it("returns short content unchanged", () => {
-    expect(excerpt("short text")).toBe("short text");
-  });
-
-  it("truncates long content on a word boundary with an ellipsis", () => {
-    const result = excerpt("word ".repeat(200), 80);
-    expect(result.endsWith("…")).toBe(true);
-    expect(result.length).toBeLessThanOrEqual(82);
-  });
-});
-
-describe("parseJsonObject", () => {
-  it("parses plain JSON", () => {
-    expect(parseJsonObject<{ grounded: boolean }>('{"grounded":true}')).toEqual({
-      grounded: true,
+  it("maps a quote to the section that actually contains it", () => {
+    const first = section({ heading: "First", content: "The notes contain a sentence about labels." });
+    const second = section({
+      heading: "Second",
+      pageStart: 3,
+      content: "A decision tree has nodes and leaves.",
     });
+
+    const result = normalizeAnswer(
+      rawAnswer({
+        sources: [{ section: 2, quote: "The notes contain a sentence about labels." }],
+      }),
+      [first, second],
+    );
+
+    expect(result.citations).toHaveLength(1);
+    expect(result.citations[0]?.heading).toBe("First");
   });
 
-  it("parses fenced JSON", () => {
-    expect(parseJsonObject<{ answer: string }>('```json\n{"answer":"ok"}\n```')).toEqual({
-      answer: "ok",
-    });
+  it("drops a quote that is not in any section", () => {
+    const result = normalizeAnswer(
+      rawAnswer({ sources: [{ section: 1, quote: "This sentence was invented by the model." }] }),
+      [section()],
+    );
+
+    expect(result.citations).toHaveLength(0);
+    expect(result.invalidSources).toBe(1);
   });
 
-  it("parses JSON wrapped in prose", () => {
-    expect(parseJsonObject<{ answer: string }>('Here it is: {"answer":"ok"} hope it helps')).toEqual({
-      answer: "ok",
-    });
+  it("drops a table without columns and throws if no blocks remain", () => {
+    expect(() =>
+      normalizeAnswer(
+        rawAnswer({
+          blocks: [
+            {
+              kind: "table",
+              heading: "",
+              items: [],
+              text: "",
+              columns: [],
+              rows: [],
+            },
+          ],
+        }),
+        [section()],
+      ),
+    ).toThrow(AnswerValidationError);
   });
 
-  it("throws when there is no JSON object", () => {
-    expect(() => parseJsonObject("no json here")).toThrow();
+  it("omits an empty note", () => {
+    const result = normalizeAnswer(rawAnswer({ note: "" }), [section()]);
+    expect(result.answer.note).toBeUndefined();
+  });
+
+  it("rejects an answer with no blocks", () => {
+    expect(() => normalizeAnswer(rawAnswer({ blocks: [] }), [section()])).toThrow(
+      AnswerValidationError,
+    );
   });
 });
 
 describe("prompts", () => {
-  it("labels each excerpt with its pages and heading", () => {
-    const prompt = groundedUser(
-      "What is supervised learning?",
-      [chunk({ pageStart: 2, pageEnd: 3, heading: "Working of Supervised Machine Learning" })],
+  it("numbers every section and marks the top three", () => {
+    const sections = Array.from({ length: 5 }, (_, index) =>
+      section({ id: index + 1, heading: `Section ${index + 1}` }),
     );
-    expect(prompt).toContain("pages 2-3");
-    expect(prompt).toContain("Working of Supervised Machine Learning");
-    expect(prompt).toContain("What is supervised learning?");
+    const prompt = buildPdfUser("What is supervised learning?", sections);
+
+    expect(prompt).toContain("[1]");
+    expect(prompt).toContain("[5]");
+    expect(prompt.match(/\(most relevant\)/g)).toHaveLength(3);
+    expect(prompt).toContain("page 1");
   });
 
-  it("includes the Wikipedia reference when available", () => {
-    const prompt = outsideUser("What is reinforcement learning?", {
+  it("includes a Wikipedia reference when supplied", () => {
+    const prompt = buildOutsideUser("What is reinforcement learning?", {
       title: "Reinforcement learning",
       extract: "An agent learns from rewards.",
       url: "https://en.wikipedia.org/wiki/Reinforcement_learning",
     });
-    expect(prompt).toContain("Reinforcement learning");
     expect(prompt).toContain("An agent learns from rewards.");
     expect(prompt).toContain("https://en.wikipedia.org/wiki/Reinforcement_learning");
   });
 
-  it("omits the reference when none was found", () => {
-    expect(outsideUser("What is reinforcement learning?")).not.toContain("Reference from Wikipedia");
+  it("has the required top-level schema fields", () => {
+    expect(ANSWER_JSON_SCHEMA.required).toEqual([
+      "scope",
+      "summary",
+      "blocks",
+      "note",
+      "sources",
+    ]);
+  });
+});
+
+describe("parseJsonObject", () => {
+  it("parses plain, fenced and prose-wrapped JSON", () => {
+    expect(parseJsonObject<{ a: number }>('{"a":1}')).toEqual({ a: 1 });
+    expect(parseJsonObject<{ a: number }>('```json\n{"a":1}\n```')).toEqual({ a: 1 });
+    expect(parseJsonObject<{ a: number }>('Here: {"a":1} done')).toEqual({ a: 1 });
+  });
+
+  it("throws when there is no object", () => {
+    expect(() => parseJsonObject("nothing here")).toThrow();
   });
 });

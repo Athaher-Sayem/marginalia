@@ -76,16 +76,19 @@ export async function logQuery(
   entry: {
     question: string;
     route: string;
-    cacheScore?: number;
-    chunksUsed: number;
+    scopeScore: number;
+    sectionsUsed: number;
     tokensIn: number;
     tokensOut: number;
+    embeddingTokens: number;
     latencyMs: number;
   },
 ): Promise<void> {
   await sql`
-    insert into queries (question, route, cache_score, chunks_used, tokens_in, tokens_out, latency_ms)
-    values (${entry.question}, ${entry.route}, ${entry.cacheScore ?? null},
-            ${entry.chunksUsed}, ${entry.tokensIn}, ${entry.tokensOut}, ${entry.latencyMs})
+    insert into queries
+      (question, route, scope_score, sections_used, tokens_in, tokens_out, embedding_tokens, latency_ms)
+    values
+      (${entry.question}, ${entry.route}, ${entry.scopeScore}, ${entry.sectionsUsed},
+       ${entry.tokensIn}, ${entry.tokensOut}, ${entry.embeddingTokens}, ${entry.latencyMs})
   `;
 }

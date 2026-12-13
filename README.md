@@ -2,54 +2,60 @@
 
 **Live:** https://marginalia-henna.vercel.app
 
-A small, cost-aware RAG reader for two machine learning PDFs. It answers from the
-notes first, and says clearly when an answer comes from outside them.
+A full-context, structured question answering reader for two machine learning
+PDFs. Every answer is generated fresh from the complete notes, with page-numbered
+source passages. Nothing is served from a thin pre-written answer cache.
 
 ![Marginalia desktop](docs/screenshots/home-desktop-answer.png)
 
-**Live behaviour**
+## What it does
 
-| Route | What happens | Tokens |
-|---|---|---|
-| Cache hit | One of 200 pre-built Q&A pairs answers instantly | **0** |
-| From the PDFs | Top 3 sections are sent to the model; the answer cites the page | ~860 |
-| Outside the PDFs | Wikipedia reference, or general knowledge, clearly labelled | ~250–450 |
-| Off-topic | A polite decline, no answer invented | ~250 |
+- Embeds the question with **Qwen3-Embedding-8B at 4096 dimensions**
+- Uses the embedding score as a scope gate (threshold **0.44**)
+- For questions about the notes: sends the **entire 16-section corpus** to
+  **DeepSeek V4.1 Flash**, not a top-3 excerpt
+- Forces a **strict JSON schema**: summary, 2–3 structured blocks, a note when
+  something is missing, and exact source quotes
+- Verifies every quote against the section it cites before showing it
+- Answers anything outside the PDFs from Wikipedia or general knowledge, clearly
+  labelled, and declines non-ML questions
+- Uses no answer cache, so answers cannot go stale or thin
 
-Evaluation: **30/30 routing cases correct**, **93% fewer tokens** than sending both
-PDFs on every question. See [`eval/report.md`](eval/report.md).
+## Why there is no cache
+
+The first version of this project was cache-first: 200 pre-written answers, 93%
+token savings, but visibly short two-sentence responses. You chose quality over
+token cost, so the cache was removed. A generated answer now costs roughly
+**$0.0006** and takes **5–8 seconds**. The full comparison is in
+[`docs/cost-analysis.md`](docs/cost-analysis.md).
 
 ## Stack
 
-- **Next.js 16** (App Router, TypeScript) on Vercel
-- **Supabase Postgres** with `pg_trgm` full-text and trigram search
-- **OpenCode Go** (`deepseek-v4.1-flash`) through its OpenAI-compatible endpoint
-- **Wikipedia** REST API for free, key-less outside references
-- No vector database, no client-side API keys, no paid search service
+- **Next.js 16** App Router + TypeScript on Vercel
+- **Supabase Postgres** + **pgvector** for 4096-dimension section embeddings
+- **OpenCode Go** for both models:
+  - `qwen3-embedding-8b` — embeddings
+  - `deepseek-v4.1-flash` — structured answers (zero data retention)
+- **Wikipedia** REST API for free outside references
+- No vector index: 16 sections make an exact cosine scan faster than an index,
+  and pgvector HNSW caps at 2,000 dimensions anyway
 
-## How it works
+## How a question flows
 
-```
+```text
 question
-  → validate (3–300 chars) + two rate limits (visitor/hour, global/day)
-  → cache: stem coverage + trigram similarity over 200 Q&A pairs
-      strong match → answer + exact PDF quote           0 tokens
-  → retrieval: Postgres full-text over 16 sections
-      top 3 → model answers only from those sections
-          grounded    → answer + page citation
-          not grounded → outside path
-  → outside: Wikipedia if a relevant article exists,
-      otherwise general knowledge; off-topic questions declined
+  → validate + rate limits (20/hour per visitor, 300/day global)
+  → embed question (4096d)
+  → cosine against 16 section vectors
+       max < 0.44 → outside path (Wikipedia + general knowledge)
+       max ≥ 0.44 → full-corpus structured answer
+  → DeepSeek strict JSON schema
+  → validate schema, verify quotes, retry once if invalid
+  → render summary + blocks + page sources
 ```
 
-Two guards matter:
-
-1. **Polarity guard** in SQL prevents “supervised” questions from matching an
-   “unsupervised” answer, and advantages from matching disadvantages.
-2. **Stem coverage** stops filler words (“machine learning”, “meaning”) from
-   diluting an otherwise exact cache match.
-
-Full details: [`docs/architecture.md`](docs/architecture.md).
+If embeddings are temporarily unavailable, the pipeline falls back to the full
+corpus and lets the model's own scope flag decide, so the site keeps working.
 
 ## Run locally
 
@@ -67,26 +73,31 @@ OPENCODE_API_KEY=oc_sk_...
 OPENCODE_BASE_URL=https://opencode.ai/inference/go
 OPENCODE_MODEL=deepseek-v4.1-flash
 
-# Supabase Supavisor pooler, port 6543 (transaction mode)
 DATABASE_URL=postgresql://postgres.<project-ref>:<password>@<region>.pooler.supabase.com:6543/postgres
 DATABASE_SSL=require
 
 WIKI_USER_AGENT=Marginalia/1.0 (academic project)
+
+# optional tuning
+EMBEDDING_MODEL=qwen3-embedding-8b
+# EMBEDDING_DIMENSIONS=4096
+SCOPE_THRESHOLD=0.44
+REASONING_EFFORT=none
 ```
 
-Then create and fill the database:
+Then:
 
 ```bash
-npm run check-db       # connectivity check
-npm run apply-schema   # tables, functions, indexes, RLS
+npm run check-db       # connectivity
+npm run apply-schema   # pgvector, tables, rate-limit functions
 npm run extract        # PDF → cleaned pages (data/raw)
 npm run chunks         # headings → 16 sections (data/chunks.json)
-npm run seed           # verifies quotes, inserts 200 Q&A rows
+npm run seed           # embeds all 16 sections with Qwen3
 npm run dev            # http://localhost:3000
 ```
 
-`seed` refuses to write unless all 200 questions are unique and every citation
-quote exists verbatim in the section it points to.
+`npm run seed` needs the OpenCode key because it calls the embedding model. It
+refuses to finish unless it receives 16 vectors at 4096 dimensions.
 
 ## Scripts
 
@@ -96,65 +107,93 @@ quote exists verbatim in the section it points to.
 | `npm run apply-schema` | Apply `supabase/schema.sql` (idempotent) |
 | `npm run extract` | Extract and clean both PDFs page by page |
 | `npm run chunks` | Split into heading-based sections |
-| `npm run seed` | Verify and load 200 Q&A pairs + 16 sections |
-| `npm run eval` | Golden-set routing evaluation → `eval/report.md` |
-| `npm test` | 22 unit tests for matching, guards, parsing, prompts |
+| `npm run seed` | Embed and load 16 sections |
+| `npm run eval` | 40-question structured evaluation → `eval/report.md` |
+| `npm test` | 16 unit tests for schema, quotes, embeddings, prompts |
 | `npm run build` | Production build |
+| `npm run screenshots` | Capture desktop and 390px screenshots |
 
 ## Project layout
 
 ```
 app/
   page.tsx                 the page
-  api/ask/route.ts         the only answer endpoint
-  api/health/route.ts      database ping (also used by keepalive cron)
-components/AskPanel.tsx    input, examples, result card
+  api/ask/route.ts         validate, rate limit, answer, log
+  api/health/route.ts      database and embedding health
+components/AskPanel.tsx    question input, examples, structured answer
 lib/
-  cache.ts  retrieval.ts   the two retrieval layers
+  embed.ts                 Qwen3 embedding client with retries
+  scope.ts                 cosine scope gate + section ranking
+  prompts.ts               full-corpus prompt + JSON schema + outside prompt
+  answer.ts                schema validation and verbatim quote verification
+  pipeline.ts              scope → generate → verify → route
   llm.ts  wiki.ts          model and Wikipedia clients
-  guard.ts  normalize.ts   validation, rate limits, matching helpers
-  prompts.ts  db.ts        prompts and pooled Postgres client
-scripts/                   extraction, chunking, seeding, evaluation
-data/qa-*.json             the 200 reviewed Q&A entries (source of truth)
-supabase/schema.sql        tables, RPC functions, RLS
-eval/golden.json           30-question routing set
+  guard.ts  db.ts          rate limits, logging, pooled Postgres
+scripts/                   extract, chunk, embed/seed, evaluate, screenshots
+supabase/schema.sql        final schema (no cache table)
+eval/golden.json           40-question evaluation set
 docs/                      architecture, cost, deployment, report notes
 ```
 
+## Evaluation
+
+40 questions: 12 simple, 8 detailed/example, 8 comparisons, 6 outside-ML,
+6 off-topic.
+
+| Metric | Result |
+|---|---:|
+| Routing | **40/40** |
+| Structured schema valid | **40/40** |
+| All requested parts present | **40/40** |
+| Notes present when required | **40/40** |
+| p50 latency | 6.45 s |
+| p95 latency | 11.67 s |
+| Tokens (40 questions) | 101,105 in + 14,362 out + 329 embedding |
+| Estimated list cost | **$0.0238** (~$0.0006 each) |
+
+Full table: [`eval/report.md`](eval/report.md).
+
 ## Deployment
 
-Short version: create a Supabase project, run `apply-schema` + `seed` against it,
-import this repository into Vercel, add the environment variables, and deploy.
-The included `vercel.json` pins functions to **`syd1`** so they sit next to the
-Sydney database.
-
-Complete instructions: [`docs/deployment.md`](docs/deployment.md).
+The included `vercel.json` pins functions to **`syd1`**, next to the Sydney
+database. Complete steps: [`docs/deployment.md`](docs/deployment.md).
 
 ## Cost
 
-The corpus is ~2,364 tokens. Sending it on every question would cost ~2,584 tokens
-per ask. The cache makes repeat questions free; section retrieval keeps misses
-small. On the 30-question evaluation set: **77,520 → 5,464 tokens (93% saved)**.
+The whole corpus is ~2,364 tokens. A generated answer sends the full corpus plus
+instructions (~3,000 input tokens) and receives ~350 output tokens:
 
-Details and assumptions: [`docs/cost-analysis.md`](docs/cost-analysis.md).
+| Volume | Estimated cost |
+|---|---:|
+| 1 question | ~$0.0006 |
+| 1,000 questions | ~$0.60 |
+| 10,000 questions | ~$6.00 |
+| 300/day cap | ~$0.18/day |
+
+The Go monthly allowance covers roughly 160,000 questions at this size. Embedding
+calls are effectively free (~$0.0000001 each).
 
 ## Known limits
 
-- The cache is **fixed at 200 entries** by design; it does not learn from new
-  questions. Add variants to `data/qa-*.json` and re-seed to extend it.
-- Retrieval is keyword-based by choice. Heavy paraphrase or typos outside the
-  cached variants can miss and fall through to the model’s general knowledge.
-- Free Supabase projects pause after 7 days of inactivity. A GitHub Actions
-  keepalive workflow is included.
-- OpenCode Go is intended for coding-agent traffic. This app sends modest,
-  rate-limited traffic; for a heavily public deployment, move `lib/llm.ts` to a
-  dedicated LLM provider.
+- An answer takes 5–8 seconds. There is no cache and no streaming yet.
+- Your workspace exposes only DeepSeek V4.1 Flash as a general chat model. A
+  second model, Muse Spark Contributor, trains on request data and is not used.
+  Switching to a stronger model later is a single environment variable.
+- 4096-dim vectors exceed pgvector's 2,000-dim HNSW limit. With 16 sections an
+  exact scan is sub-millisecond; a larger corpus would need 1024-dim embeddings
+  plus an index.
+- Free Supabase projects pause after 7 idle days; the included GitHub Actions
+  workflow pings the health endpoint every three days.
+- The scope threshold is calibrated on this small corpus (0.44). A different
+  corpus needs recalibration.
 
 ## Security
 
 - The model key and database URL exist only server-side; nothing is prefixed
   `NEXT_PUBLIC_`.
-- All tables have RLS enabled with no policies, and the `anon` / `authenticated`
-  roles have no grants. The app connects with the owner role from the server.
-- IPs are hashed with a salt before rate-limit storage; raw IPs are never stored.
-- The database password and API key live in `.env.local`, which is gitignored.
+- All tables have RLS enabled with no policies; `anon` and `authenticated` have
+  no grants. The app connects with the owner role from the server.
+- IPs are hashed with a salt before rate-limit storage.
+- Input is limited to 3–300 characters; the question is declared untrusted in
+  every prompt; every displayed quote is verified against the source.
+- Secrets live in `.env.local` (gitignored) and Vercel environment variables.
