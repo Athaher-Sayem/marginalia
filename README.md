@@ -44,7 +44,7 @@ token cost, so the cache was removed. A generated answer now costs roughly
   - `deepseek-v4.1-flash` — structured answers (zero data retention)
 - **Wikipedia** REST API for free outside references
 - **Browser PDF viewer** for the original pages, linked at `#page=N`
-- **Playwright** for the 27-check UI interaction suite
+- **Playwright** for the 28-check UI interaction suite
 - No vector index: 16 sections make an exact cosine scan faster than an index,
   and pgvector HNSW caps at 2,000 dimensions anyway
 
@@ -118,7 +118,7 @@ refuses to finish unless it receives 16 vectors at 4096 dimensions.
 | `npm run chunks` | Split into heading-based sections |
 | `npm run seed` | Embed and load 16 sections |
 | `npm run eval` | 40-question structured evaluation → `eval/report.md` |
-| `npm run ui-check` | 27 Playwright checks: citations, sources, sticky, mobile, retry, external source |
+| `npm run ui-check` | 28 Playwright checks: citations, sources, sticky, mobile, retry, external source |
 | `npm test` | 23 unit tests for schema, quotes, embeddings, prompts, search cleanup |
 | `npm run build` | Production build |
 | `npm run screenshots` | Capture desktop and 390px screenshots |
@@ -161,7 +161,7 @@ docs/                      architecture, cost, deployment, report notes
 | Structured schema valid | **40/40** |
 | All requested parts present | **40/40** |
 | Notes present when required | **40/40** |
-| UI interaction checks | **27/27** |
+| UI interaction checks | **28/28** |
 | p50 latency | 6.81 s |
 | p95 latency | 11.77 s |
 | Tokens (40 questions) | 108,826 in + 16,706 out + 324 embedding |

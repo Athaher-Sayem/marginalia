@@ -88,7 +88,7 @@ npm run ui-check
 
 It checks the two-column layout, citation↔source selection, sticky panel, real
 PDF href, external Wikipedia card, mobile collapse, loading state and
-error/retry (27 checks).
+error/retry (28 checks).
 
 ## 5. GitHub
 

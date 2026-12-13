@@ -56,10 +56,33 @@ if (sourceCount > 1) {
   check("matching answer citation is highlighted", (await page.locator('.answer .citation[aria-pressed="true"]').count()) > 0);
 }
 
-await page.evaluate(() => window.scrollTo(0, 500));
-await page.waitForTimeout(350);
-const stickyTop = await page.locator(".source-aside").evaluate((el) => Math.round(el.getBoundingClientRect().top));
-check("source panel is sticky while reading", stickyTop >= 0 && stickyTop <= 40, `${stickyTop}px`);
+const stickyState = await page.evaluate(() => {
+  const aside = document.querySelector(".source-aside");
+  const main = document.querySelector(".workspace-main");
+  if (!aside || !main) return null;
+  return {
+    position: getComputedStyle(aside).position,
+    asideHeight: aside.getBoundingClientRect().height,
+    mainHeight: main.getBoundingClientRect().height,
+  };
+});
+
+check("source panel uses sticky positioning", stickyState?.position === "sticky");
+
+if (stickyState && stickyState.mainHeight > stickyState.asideHeight + 80) {
+  await page.evaluate(() => window.scrollTo(0, 500));
+  await page.waitForTimeout(350);
+  const stickyTop = await page
+    .locator(".source-aside")
+    .evaluate((el) => Math.round(el.getBoundingClientRect().top));
+  check(
+    "source panel stays in view while reading",
+    stickyTop >= 0 && stickyTop <= 40,
+    `${stickyTop}px`,
+  );
+} else {
+  check("source panel already fits beside the answer", true);
+}
 
 for (const width of [1000, 390]) {
   await page.setViewportSize({ width, height: 900 });

@@ -46,7 +46,7 @@ quality, with cost still bounded.
 | Embeddings | `qwen3-embedding-8b`, 4096 dimensions, exact cosine scan |
 | Answer model | `deepseek-v4.1-flash`, zero data retention, reasoning off |
 | Outside source | Wikipedia REST API, cleaned query, external source card, no key |
-| Tests | Vitest, 23 unit tests + 27 Playwright UI checks |
+| Tests | Vitest, 23 unit tests + 28 Playwright UI checks |
 | Evaluation | 40 questions: 12 simple, 8 detailed, 8 comparisons, 6 outside-ML, 6 general knowledge |
 | Interface | Two-column answer/source workspace with inline citations and PDF links |
 
@@ -72,7 +72,7 @@ Notable engineering decisions:
 | Structured schema valid | **40/40 (100%)** |
 | All requested parts present | **40/40 (100%)** |
 | Missing-content notes present | **40/40 (100%)** |
-| UI interaction checks | **27/27 (100%)** |
+| UI interaction checks | **28/28 (100%)** |
 | p50 latency | 6.81 s |
 | p95 latency | 11.77 s |
 | Prompt tokens | 108,826 |
@@ -114,7 +114,7 @@ Specific failure cases from the first version now behave correctly:
   and the original passages visible together. Inline markers, source selection
   and page-anchored PDF links turn “cited” from a label into an action. The UI
   suite verifies the selection loop, sticky panel, mobile collapse and retry
-  state (27/27).
+  state (28/28).
 
 ## Threats to validity
 
