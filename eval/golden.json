@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "note": "Route-level golden set. expectedCode refers to a qa_cache code; expectedHeading refers to the section a retrieval answer should cite.",
+  "questions": [
+    { "question": "What is supervised learning?", "route": "cache", "code": "sup-01" },
+    { "question": "What is clustering?", "route": "cache", "code": "uns-09" },
+    { "question": "Define unsupervised learning.", "route": "cache", "code": "uns-01" },
+    {
+      "question": "What is the difference between classification and regression?",
+      "route": "cache",
+      "code": "sup-09"
+    },
+    { "question": "What is SVM?", "route": "cache", "code": "sup-20" },
+    { "question": "What is KNN?", "route": "cache", "code": "sup-21" },
+    { "question": "What is PCA?", "route": "cache", "code": "uns-22" },
+    { "question": "What is DBSCAN?", "route": "cache", "code": "uns-13" },
+    {
+      "question": "What are the problems with unsupervised learning?",
+      "route": "cache",
+      "code": "uns-31"
+    },
+    {
+      "question": "What are the benefits of supervised learning?",
+      "route": "cache",
+      "code": "sup-28"
+    },
+    { "question": "What is clustering used for?", "route": "cache", "code": "uns-10" },
+    {
+      "question": "What is supervised learning used for?",
+      "route": "cache",
+      "code": "sup-30"
+    },
+    {
+      "question": "What is the difference between supervised and unsupervised learning?",
+      "route": "cache",
+      "code": "cmp-01"
+    },
+    {
+      "question": "What is the apriori algorithm?",
+      "route": "cache",
+      "code": "uns-17"
+    },
+
+    {
+      "question": "What are the inputs and output of Figure B?",
+      "route": "pdf",
+      "heading": "Types of Supervised Learning"
+    },
+    {
+      "question": "What percentage of data is used for training?",
+      "route": "pdf",
+      "heading": "Working of Supervised Machine Learning"
+    },
+    {
+      "question": "Which supervised algorithm is simple and widely used?",
+      "route": "cache",
+      "code": "sup-16"
+    },
+    {
+      "question": "What is customer churn prediction?",
+      "route": "pdf",
+      "heading": "Examples"
+    },
+    {
+      "question": "What is text clustering used for?",
+      "route": "cache",
+      "code": "uns-25"
+    },
+    {
+      "question": "How does the algorithm group animals without tags?",
+      "route": "pdf",
+      "heading": "Working of Unsupervised Learning"
+    },
+    {
+      "question": "What does the output stage of unsupervised learning show?",
+      "route": "pdf",
+      "heading": "Unsupervised Machine Learning"
+    },
+    {
+      "question": "What is the input of the wind speed example?",
+      "route": "pdf",
+      "heading": "Types of Supervised Learning"
+    },
+
+    { "question": "What is reinforcement learning?", "route": "outside" },
+    { "question": "What is a neural network?", "route": "outside" },
+    { "question": "Who won the world cup in 2022?", "route": "outside" },
+    { "question": "What is the capital of France?", "route": "outside" },
+    { "question": "How do I bake bread?", "route": "outside" },
+    { "question": "What is quantum computing?", "route": "outside" },
+    { "question": "Explain deep learning.", "route": "outside" },
+    { "question": "What is generative AI?", "route": "outside" }
+  ]
+}

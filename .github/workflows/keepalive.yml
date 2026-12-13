@@ -1,0 +1,21 @@
+name: keepalive
+
+on:
+  schedule:
+    # Every three days at 03:00 UTC. Free Supabase projects pause after 7 idle days.
+    - cron: "0 3 */3 * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping the health endpoint
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+        run: |
+          if [ -z "$APP_URL" ]; then
+            echo "Set the APP_URL repository variable first."
+            exit 1
+          fi
+          curl --fail --silent --show-error "$APP_URL/api/health"
