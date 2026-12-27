@@ -26,3 +26,4 @@ blob-report/
 
 .vercel
 .env*
+*.tsbuildinfo

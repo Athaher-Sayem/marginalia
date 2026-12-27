@@ -25,6 +25,8 @@ source passages. Nothing is served from a thin pre-written answer cache.
   clearly labelled; only unsafe or unanswerable requests are declined
 - Shows the outside source in the same Sources panel: Wikipedia title, excerpt,
   and a real article link
+- **Answers questions about your own PDF:** choose a file, ask, and open the cited
+  page. See [Your own PDF](#your-own-pdf)
 - Uses no answer cache, so answers cannot go stale or thin
 
 ## Why there is no cache
@@ -65,6 +67,23 @@ question
 
 If embeddings are temporarily unavailable, the pipeline falls back to the full
 corpus and lets the model's own scope flag decide, so the site keeps working.
+
+## Your own PDF
+
+The browser reads the PDF, so the file itself is never uploaded. Its text goes to
+the AI service with each question and is not saved by this app. The question log
+stores a placeholder instead of the question.
+
+- Quotes are checked against the document, exactly like the built-in notes.
+- If the answer is not in the document, the page says so. It does not fall back to
+  Wikipedia or general knowledge.
+- Up to 40,000 characters are used (about 15 to 20 full pages). For a longer PDF the
+  page says which pages were used.
+- Scanned PDFs do not work, because they contain pictures instead of text.
+- The same limits apply: 20 questions per hour for a visitor, 300 per day in total.
+
+The answer quality on uploaded PDFs has not been measured. The evaluation below
+covers only the built-in notes.
 
 ## Run locally
 
@@ -119,7 +138,7 @@ refuses to finish unless it receives 16 vectors at 4096 dimensions.
 | `npm run seed` | Embed and load 16 sections |
 | `npm run eval` | 40-question structured evaluation → `eval/report.md` |
 | `npm run ui-check` | 28 Playwright checks: citations, sources, sticky, mobile, retry, external source |
-| `npm test` | 23 unit tests for schema, quotes, embeddings, prompts, search cleanup |
+| `npm test` | 35 unit tests for schema, quotes, embeddings, prompts, search cleanup, uploaded PDFs |
 | `npm run build` | Production build |
 | `npm run screenshots` | Capture desktop and 390px screenshots |
 
@@ -218,3 +237,7 @@ calls are effectively free (~$0.0000001 each).
 - Input is limited to 3–300 characters; the question is declared untrusted in
   every prompt; every displayed quote is verified against the source.
 - Secrets live in `.env.local` (gitignored) and Vercel environment variables.
+
+## Licence
+
+[MIT](LICENSE). The PDFs and other source texts keep their owners' rights.

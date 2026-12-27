@@ -26,7 +26,7 @@ export type SectionMatch = {
 
 export type AnswerScope = "pdf" | "outside" | "offtopic";
 
-export type AnswerRoute = "pdf" | "wiki" | "model" | "offtopic";
+export type AnswerRoute = "pdf" | "wiki" | "model" | "offtopic" | "not_found";
 
 export type AnswerBlock =
   | { kind: "points"; heading?: string; items: string[] }

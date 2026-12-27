@@ -1192,3 +1192,56 @@ h1 em {
     scroll-behavior: auto !important;
   }
 }
+
+/* ---------------------------------------------------------- your own PDF */
+
+.own-pdf {
+  margin-top: 14px;
+  font-size: 0.88rem;
+}
+
+.own-pdf-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.own-pdf-title {
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+
+.own-pdf-choose,
+.own-pdf-back {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.own-pdf input:focus-visible ~ .own-pdf-row .own-pdf-choose,
+.own-pdf-back:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.own-pdf-note,
+.own-pdf-limit {
+  margin: 0;
+  color: var(--muted);
+}
+
+.own-pdf-error {
+  margin: 6px 0 0;
+  color: #8f2d1c;
+  font-weight: 600;
+}

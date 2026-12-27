@@ -1,4 +1,7 @@
+import { UPLOAD_SLUG } from "@/lib/document";
 import type { AskResponse, Citation, OutsideSource } from "@/lib/types";
+
+export type OwnPdf = { title: string; url: string; pageCount: number; lastPage: number };
 
 type SourceStatus = "idle" | "loading" | "ready" | "error";
 
@@ -8,6 +11,7 @@ type Props = {
   selectedCitation: number | null;
   onSelectCitation: (number: number) => void;
   variant: "desktop" | "mobile";
+  ownPdf: OwnPdf | null;
 };
 
 const DOCUMENTS = [
@@ -67,12 +71,9 @@ function GlobeIcon({ size = 14 }: { size?: number }) {
   );
 }
 
-function documentFor(slug: string) {
+function documentFor(slug: string, ownPdf: OwnPdf | null) {
+  if (slug === UPLOAD_SLUG) return ownPdf ? { title: ownPdf.title, file: ownPdf.url } : undefined;
   return DOCUMENTS.find((document) => document.slug === slug);
-}
-
-function documentTitle(slug: string): string {
-  return documentFor(slug)?.title ?? "PDF document";
 }
 
 function pageLabel(citation: Citation): string {
@@ -82,8 +83,8 @@ function pageLabel(citation: Citation): string {
   return `p. ${citation.page}`;
 }
 
-function pdfHref(citation: Citation): string | null {
-  const document = documentFor(citation.document);
+function pdfHref(citation: Citation, ownPdf: OwnPdf | null): string | null {
+  const document = documentFor(citation.document, ownPdf);
   if (!document) return null;
   return `${document.file}#page=${citation.page}`;
 }
@@ -94,14 +95,16 @@ function SourceCard({
   selected,
   onSelect,
   variant,
+  ownPdf,
 }: {
   citation: Citation;
   number: number;
   selected: boolean;
   onSelect: (number: number) => void;
   variant: "desktop" | "mobile";
+  ownPdf: OwnPdf | null;
 }) {
-  const href = pdfHref(citation);
+  const href = pdfHref(citation, ownPdf);
   const label = `Source ${String(number).padStart(2, "0")}`;
 
   return (
@@ -131,7 +134,7 @@ function SourceCard({
 
       <p className="source-meta">
         <DocIcon />
-        <span>{documentTitle(citation.document)}</span>
+        <span>{documentFor(citation.document, ownPdf)?.title ?? "PDF document"}</span>
         <span aria-hidden="true">·</span>
         <span>{pageLabel(citation)}</span>
       </p>
@@ -187,12 +190,16 @@ export function SourcePanel({
   selectedCitation,
   onSelectCitation,
   variant,
+  ownPdf,
 }: Props) {
   const citations = result?.citations ?? [];
   const count = citations.length;
   const external = result?.outsideSource;
 
-  let countLabel = `${DOCUMENTS.length} PDFs available`;
+  const library = ownPdf
+    ? [{ slug: UPLOAD_SLUG, title: ownPdf.title, pages: ownPdf.pageCount }]
+    : DOCUMENTS;
+  let countLabel = ownPdf ? "Your PDF" : `${DOCUMENTS.length} PDFs available`;
   if (status === "loading") countLabel = "Retrieving passages…";
   else if (status === "error") countLabel = "Unavailable";
   else if (status === "ready") {
@@ -220,12 +227,12 @@ export function SourcePanel({
         <>
           <p className="source-note">Supporting passages will appear here after you ask.</p>
           <ul className="document-list">
-            {DOCUMENTS.map((document) => (
+            {library.map((document) => (
               <li key={document.slug}>
                 <DocIcon size={15} />
                 <div>
                   <span>{document.title}</span>
-                  <small>{document.pages} pages · PDF</small>
+                  <small>{document.pages} page{document.pages === 1 ? "" : "s"} · PDF</small>
                 </div>
               </li>
             ))}
@@ -262,6 +269,7 @@ export function SourcePanel({
               selected={selectedCitation === index + 1}
               onSelect={onSelectCitation}
               variant={variant}
+              ownPdf={ownPdf}
             />
           ))}
         </div>
@@ -290,6 +298,13 @@ export function SourcePanel({
           <strong>No external source found</strong>
           <p>No matching Wikipedia article was found for this question.</p>
           <p>This answer comes from general knowledge, not from your PDFs.</p>
+        </div>
+      )}
+
+      {status === "ready" && result?.route === "not_found" && (
+        <div className="source-empty">
+          <strong>Not in your PDF</strong>
+          <p>The document does not answer this question, so there is nothing to quote.</p>
         </div>
       )}
 

@@ -46,7 +46,7 @@ quality, with cost still bounded.
 | Embeddings | `qwen3-embedding-8b`, 4096 dimensions, exact cosine scan |
 | Answer model | `deepseek-v4.1-flash`, zero data retention, reasoning off |
 | Outside source | Wikipedia REST API, cleaned query, external source card, no key |
-| Tests | Vitest, 23 unit tests + 28 Playwright UI checks |
+| Tests | Vitest, 35 unit tests + 28 Playwright UI checks |
 | Evaluation | 40 questions: 12 simple, 8 detailed, 8 comparisons, 6 outside-ML, 6 general knowledge |
 | Interface | Two-column answer/source workspace with inline citations and PDF links |
 

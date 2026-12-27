@@ -7,9 +7,11 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from "react";
+import type { UploadedDocument } from "@/lib/document";
+import { readPdf } from "@/lib/read-pdf";
 import type { AskResponse } from "@/lib/types";
 import { AnswerView } from "./AnswerView";
-import { SourcePanel } from "./SourcePanel";
+import { SourcePanel, type OwnPdf } from "./SourcePanel";
 
 type Example = { question: string; answer: string };
 type Status = "idle" | "loading" | "ready" | "error";
@@ -37,6 +39,11 @@ export function AskPanel({ examples }: Props) {
   const [selectedCitation, setSelectedCitation] = useState<number | null>(null);
   const [mobileSourcesOpen, setMobileSourcesOpen] = useState(false);
 
+  const [ownPdf, setOwnPdf] = useState<(OwnPdf & { document: UploadedDocument }) | null>(null);
+  const [pdfStatus, setPdfStatus] = useState<"idle" | "reading">("idle");
+  const [pdfError, setPdfError] = useState("");
+
+  const fileRef = useRef<HTMLInputElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const answerRef = useRef<HTMLDivElement>(null);
   const lastQuestionRef = useRef("");
@@ -49,6 +56,55 @@ export function AskPanel({ examples }: Props) {
       block: "nearest",
     });
   }, [status]);
+
+  // The address of the opened PDF belongs to this page; free it when it is replaced.
+  useEffect(() => {
+    const url = ownPdf?.url;
+    return () => {
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [ownPdf]);
+
+  function clearAnswer() {
+    setStatus("idle");
+    setResult(null);
+    setError("");
+    setSelectedCitation(null);
+    setMobileSourcesOpen(false);
+    lastQuestionRef.current = "";
+  }
+
+  async function choosePdf(file: File | undefined) {
+    if (!file || pdfStatus === "reading") return;
+    setPdfStatus("reading");
+    setPdfError("");
+    try {
+      const { title, pages, lastPage, pageCount } = await readPdf(file);
+      setOwnPdf({
+        title,
+        pageCount,
+        lastPage,
+        url: URL.createObjectURL(new Blob([file], { type: "application/pdf" })),
+        document: { title, pages },
+      });
+      clearAnswer();
+      setQuestion("");
+      window.setTimeout(() => inputRef.current?.focus(), 0);
+    } catch (reason) {
+      setPdfError(reason instanceof Error ? reason.message : "This PDF could not be read.");
+    } finally {
+      setPdfStatus("idle");
+      // Lets the visitor choose the same file again.
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  }
+
+  function backToNotes() {
+    setOwnPdf(null);
+    setPdfError("");
+    setQuestion("");
+    clearAnswer();
+  }
 
   function resize(element: HTMLTextAreaElement) {
     element.style.height = "auto";
@@ -71,7 +127,11 @@ export function AskPanel({ examples }: Props) {
       const response = await fetch("/api/ask", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: cleaned, sessionId: sessionId() }),
+        body: JSON.stringify({
+          question: cleaned,
+          sessionId: sessionId(),
+          ...(ownPdf ? { document: ownPdf.document } : {}),
+        }),
       });
       const data = (await response.json().catch(() => ({}))) as Partial<AskResponse> & {
         error?: string;
@@ -153,7 +213,7 @@ export function AskPanel({ examples }: Props) {
         <div className="workspace-main">
           <form className="ask" onSubmit={onSubmit} aria-busy={status === "loading"}>
             <label className="sr-only" htmlFor="question">
-              Ask a question about your PDFs
+              {ownPdf ? `Ask a question about ${ownPdf.title}` : "Ask a question about the notes"}
             </label>
             <textarea
               ref={inputRef}
@@ -162,7 +222,7 @@ export function AskPanel({ examples }: Props) {
               rows={1}
               maxLength={300}
               value={question}
-              placeholder="Ask a question about your PDFs..."
+              placeholder={ownPdf ? "Ask a question about your PDF..." : "Ask a question about the notes..."}
               onChange={(event) => {
                 setQuestion(event.target.value);
                 resize(event.currentTarget);
@@ -192,6 +252,53 @@ export function AskPanel({ examples }: Props) {
             Enter to ask
           </p>
 
+          <div className="own-pdf">
+            <input
+              ref={fileRef}
+              id="own-pdf"
+              className="sr-only"
+              type="file"
+              accept="application/pdf,.pdf"
+              onChange={(event) => void choosePdf(event.target.files?.[0])}
+              disabled={pdfStatus === "reading" || status === "loading"}
+              aria-describedby="own-pdf-note"
+            />
+            <div className="own-pdf-row">
+              {ownPdf && <strong className="own-pdf-title">{ownPdf.title}</strong>}
+              <label htmlFor="own-pdf" className="own-pdf-choose">
+                {pdfStatus === "reading"
+                  ? "Reading the PDF…"
+                  : ownPdf
+                    ? "Choose another PDF"
+                    : "Ask your own PDF"}
+              </label>
+              {ownPdf && (
+                <button
+                  type="button"
+                  className="own-pdf-back"
+                  onClick={backToNotes}
+                  disabled={status === "loading"}
+                >
+                  Back to the notes
+                </button>
+              )}
+            </div>
+            {ownPdf && ownPdf.lastPage < ownPdf.pageCount && (
+              <p className="own-pdf-limit">
+                This PDF is long. Answers use pages 1 to {ownPdf.lastPage} of {ownPdf.pageCount}.
+              </p>
+            )}
+            <p className="own-pdf-note" id="own-pdf-note">
+              Your file stays on this device. Its text is sent to the AI service with each question
+              and is not saved here.
+            </p>
+            {pdfError && (
+              <p className="own-pdf-error" role="alert">
+                {pdfError}
+              </p>
+            )}
+          </div>
+
           <div className="answer-area" ref={answerRef} aria-live="polite">
             {status === "idle" && (
               <p className="answer-idle">
@@ -202,7 +309,7 @@ export function AskPanel({ examples }: Props) {
             {status === "loading" && (
               <div className="answer-loading" role="status">
                 <span className="reading">
-                  Reading the notes
+                  {ownPdf ? "Reading your PDF" : "Reading the notes"}
                   <span className="reading-dots" aria-hidden="true">
                     <i>.</i>
                     <i>.</i>
@@ -244,6 +351,7 @@ export function AskPanel({ examples }: Props) {
             selectedCitation={selectedCitation}
             onSelectCitation={selectCitation}
             variant="desktop"
+            ownPdf={ownPdf}
           />
         </aside>
 
@@ -264,10 +372,12 @@ export function AskPanel({ examples }: Props) {
             selectedCitation={selectedCitation}
             onSelectCitation={selectCitation}
             variant="mobile"
+            ownPdf={ownPdf}
           />
         </details>
       </div>
 
+      {!ownPdf && (
       <section className="suggestions" aria-label="Suggested questions">
         <p className="suggestions-title">A few questions to begin with.</p>
         <div className="suggestion-list">
@@ -289,6 +399,7 @@ export function AskPanel({ examples }: Props) {
           ))}
         </div>
       </section>
+      )}
     </>
   );
 }
