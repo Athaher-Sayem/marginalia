@@ -237,3 +237,7 @@ calls are effectively free (~$0.0000001 each).
 - Input is limited to 3–300 characters; the question is declared untrusted in
   every prompt; every displayed quote is verified against the source.
 - Secrets live in `.env.local` (gitignored) and Vercel environment variables.
+
+## Licence
+
+[MIT](LICENSE). The PDFs and other source texts keep their owners' rights.
