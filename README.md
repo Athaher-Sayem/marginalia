@@ -37,6 +37,23 @@ token cost, so the cache was removed. A generated answer now costs roughly
 **$0.0007** and takes **5-8 seconds**. The full comparison is in
 [`docs/cost-analysis.md`](docs/cost-analysis.md).
 
+## How it fits together
+
+```mermaid
+flowchart TD
+    Q[Question] --> L[Rate limits]
+    L --> E[Embed the question]
+    E --> S{About the notes?}
+    S -->|yes| N[All 16 sections to the model]
+    N --> C[Check every quote against its section]
+    C --> A[Answer with page sources]
+    S -->|no| W[Wikipedia or general knowledge]
+    W --> O[Answer, labelled as outside]
+    P[Your own PDF] -->|its text is sent, not saved| M[Model]
+    M --> A
+    DB[(Supabase: section vectors)] --> S
+```
+
 ## Stack
 
 - **Next.js 16** App Router + TypeScript on Vercel
