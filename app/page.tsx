@@ -53,7 +53,8 @@ export default function Page() {
         <p className="lede">
           Two PDFs, one quiet place to ask. Answers come from{" "}
           <strong>Supervised Machine Learning</strong> and{" "}
-          <strong>Unsupervised Machine Learning</strong>, with the passages they came from.
+          <strong>Unsupervised Machine Learning</strong>, with the passages they came from. Or
+          bring your own PDF.
         </p>
         <p className="doc-count">
           <DocumentIcon />

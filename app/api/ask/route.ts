@@ -3,7 +3,7 @@ import { getDb } from "@/lib/db";
 import { HttpError, publicMessage } from "@/lib/errors";
 import { AskSchema, enforceRateLimits, logQuery } from "@/lib/guard";
 import { collapseWhitespace } from "@/lib/normalize";
-import { answerQuestion } from "@/lib/pipeline";
+import { answerFromDocument, answerQuestion } from "@/lib/pipeline";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -27,7 +27,13 @@ export async function POST(request: Request): Promise<Response> {
     const rawBody = await request.json().catch(() => null);
     const parsed = AskSchema.safeParse(rawBody);
     if (!parsed.success) {
-      throw new HttpError(400, "Please ask a question between 3 and 300 characters.");
+      const aboutDocument = parsed.error.issues.some((issue) => issue.path[0] === "document");
+      throw new HttpError(
+        400,
+        aboutDocument
+          ? "Your PDF could not be used. Please choose it again."
+          : "Please ask a question between 3 and 300 characters.",
+      );
     }
 
     const question = collapseWhitespace(parsed.data.question);
@@ -36,12 +42,16 @@ export async function POST(request: Request): Promise<Response> {
 
     await enforceRateLimits(sql, request);
 
-    const result = await answerQuestion(sql, question, { sessionId });
+    const document = parsed.data.document;
+    const result = document
+      ? await answerFromDocument(question, document, { sessionId })
+      : await answerQuestion(sql, question, { sessionId });
 
     after(async () => {
       try {
         await logQuery(sql, {
-          question,
+          // A question about a private document can be private too, so it is not kept.
+          question: document ? "[question about an uploaded PDF]" : question,
           route: result.route,
           scopeScore: result.meta.scopeScore,
           sectionsUsed: result.meta.sectionsUsed,

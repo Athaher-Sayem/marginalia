@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type postgres from "postgres";
 import { z } from "zod";
+import { DocumentSchema } from "./document";
 import { HttpError } from "./errors";
 
 type Sql = ReturnType<typeof postgres>;
@@ -8,6 +9,7 @@ type Sql = ReturnType<typeof postgres>;
 export const AskSchema = z.object({
   question: z.string().trim().min(3).max(300),
   sessionId: z.string().trim().max(100).optional(),
+  document: DocumentSchema.optional(),
 });
 
 const VISITOR_LIMIT = Number(process.env.RATE_VISITOR_LIMIT ?? 20);

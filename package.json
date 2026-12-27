@@ -27,6 +27,7 @@
     "postgres": "4.3.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "unpdf": "3.1.0",
     "zod": "^4.1.12"
   },
   "devDependencies": {
@@ -37,7 +38,6 @@
     "playwright": "^1.66.0",
     "tsx": "^4.21.0",
     "typescript": "^5.9.3",
-    "unpdf": "3.1.0",
     "vitest": "^3.2.4"
   }
 }

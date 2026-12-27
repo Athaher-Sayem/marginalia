@@ -4,12 +4,14 @@ import {
   normalizeAnswer,
   type NormalizedAnswer,
 } from "./answer";
+import { documentSections, type UploadedDocument } from "./document";
 import { embedQuery } from "./embed";
 import { getLlmSettings } from "./env";
 import { HttpError } from "./errors";
 import { chatJson } from "./llm";
 import {
   ANSWER_JSON_SCHEMA,
+  DOCUMENT_SYSTEM,
   OUTSIDE_SYSTEM,
   PDF_SYSTEM,
   buildOutsideUser,
@@ -120,6 +122,7 @@ async function requestPdf(
   question: string,
   sections: SectionMatch[],
   sessionId: string,
+  kind: "notes" | "document" = "notes",
 ): Promise<Usage & { normalized: NormalizedAnswer }> {
   let repair: string | undefined;
   let lastError: unknown;
@@ -128,8 +131,8 @@ async function requestPdf(
 
   for (let attempt = 0; attempt < MAX_PDF_ATTEMPTS; attempt++) {
     const result = await chatJson<unknown>({
-      system: PDF_SYSTEM,
-      user: buildPdfUser(question, sections, repair),
+      system: kind === "document" ? DOCUMENT_SYSTEM : PDF_SYSTEM,
+      user: buildPdfUser(question, sections, repair, kind),
       sessionId,
       responseSchema: ANSWER_JSON_SCHEMA,
       maxTokens: 4096,
@@ -177,7 +180,39 @@ async function requestPdf(
   }
 
   console.error("pdf answer failed validation", lastError);
-  throw new HttpError(502, "The answer could not be verified against the notes. Please try again.");
+  throw new HttpError(502, `The answer could not be verified against the ${kind}. Please try again.`);
+}
+
+/** Answers from the visitor's own document only, or says that it is not in there. */
+export async function answerFromDocument(
+  question: string,
+  document: UploadedDocument,
+  options: { sessionId: string },
+): Promise<AskResponse> {
+  const started = Date.now();
+  const sections = documentSections(document);
+  const { normalized, tokensIn, tokensOut } = await requestPdf(
+    question,
+    sections,
+    options.sessionId,
+    "document",
+  );
+  const routes = { pdf: "pdf", outside: "not_found", offtopic: "offtopic" } as const;
+
+  return {
+    route: routes[normalized.answer.scope],
+    answer: normalized.answer,
+    citations: normalized.answer.scope === "pdf" ? normalized.citations : [],
+    meta: {
+      scopeScore: 0,
+      scopeFallback: false,
+      tokensIn,
+      tokensOut,
+      embeddingTokens: 0,
+      latencyMs: Date.now() - started,
+      sectionsUsed: sections.length,
+    },
+  };
 }
 
 export async function answerQuestion(
